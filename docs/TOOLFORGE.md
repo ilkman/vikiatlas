@@ -32,8 +32,12 @@ For browser verification set `VIKIATLAS_EXPECT_REVISION` to the full output of `
 
 ## Discovery smoke tests
 
-The same build and web command serve all three module routes. Fragments stay in the browser. Serve at the origin root with /api on the same origin. Include the existing static notices, font licenses, panorama and attributed İstanbul example. The documentation screenshots are outside the web build.
+The same build and web command serve the module routes. Fragments stay in the browser. Serve at the origin root with /api on the same origin. Include the existing static notices, font licenses, panorama and attributed İstanbul example. The documentation screenshots are outside the web build.
 
 - Exercise the home feed, a category filter, an orphan check and a red-link source once in an approved test environment. Verify retrieval times, project, revision links, retry and partial results, and that handoff opens Turkish Wikipedia. Recheck the trwiki template aliases and report semantics. Use mocks for contention and provider failures.
 - Treat discovery GET terms like article searches in logs. Keep one process with serial HTTP attempts and per-operation reserves. Monitor aggregate 429, 502 and 503 rates, cache misses and response sizes without titles. A provider cooldown affects all modules. Check provider status and any Retry-After before restarting.
 - A rollback to the foundation build also removes /api/discover and the new fragments. Replace the web application and static assets together, drain old requests and verify /api/health and the previous atlas. No state migration is needed. Purge any unsafe dated example or screenshots separately. Review suppression before adding durable observations or replica-based worklists.
+
+## Activity checks
+
+After authorization, check one [VikiRadar](RADAR.md) window and one public revision pair. Verify no background requests from an idle process, no proxy caching of API responses, short preview lifetime and no raw identifiers in logs. Test gaps, overlap, pressure and shutdown on mocks. Monitor aggregate lag and clipping. A rollback to the discovery build removes both radar endpoints and the route. Stop the old process and replace its assets together. No checkpoint migration or separate job is required.

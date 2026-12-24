@@ -1,0 +1,462 @@
+.radar {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.radar a {
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 550;
+}
+.radar a:hover {
+  text-decoration: underline;
+}
+.radar-head,
+.radar-head h1,
+.monitor,
+.radar-menu button,
+.radar-bar,
+.radar-stats,
+.radar-filters > div,
+.radar-filters label,
+.record-links,
+.monitor span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.radar-head,
+.radar-bar,
+.radar-stats {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.radar-head {
+  margin-bottom: 22px;
+}
+.radar-head h1 {
+  margin-bottom: 5px;
+}
+.radar-head h1 svg {
+  color: var(--accent);
+  width: 32px;
+  height: 32px;
+}
+.radar-head a {
+  color: var(--text);
+  font-size: 13px;
+}
+.monitor {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.monitor span {
+  font-size: 13px;
+  gap: 5px;
+  margin-right: 10px;
+}
+.monitor i {
+  background: var(--green);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 3px;
+}
+.monitor span.idle i {
+  background: var(--orange);
+}
+.radar-grid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.radar-menu {
+  padding: 20px 10px 15px;
+}
+.radar-menu h2,
+.radar-links h2 {
+  font-size: 17px;
+}
+.radar-menu h2 {
+  margin: 0 10px 12px;
+}
+.radar-menu button {
+  padding: 12px 10px;
+  width: 100%;
+  border-radius: 8px;
+  font-weight: 550;
+  text-align: left;
+}
+.radar-menu button:hover,
+.change-row:hover {
+  background: var(--ground);
+}
+.radar-menu button[aria-pressed='true'] {
+  background: var(--tint);
+}
+.radar-menu button span {
+  margin-left: auto;
+  font-size: 12px;
+}
+.radar-menu small {
+  display: block;
+  border-top: 1px solid var(--line);
+  margin: 12px 10px 0;
+  padding-top: 14px;
+}
+.radar-links {
+  display: grid;
+  gap: 12px;
+  padding: 24px 20px;
+  font-size: 13px;
+}
+.radar-links a {
+  justify-content: space-between;
+}
+.radar-bar {
+  padding: 18px 22px 14px;
+  min-height: 64px;
+}
+.mobile-filters,
+.mobile-reset {
+  display: none;
+}
+.radar input::placeholder {
+  color: var(--subtle);
+  opacity: 1;
+}
+.radar select:disabled {
+  opacity: 0.6;
+}
+.radar-filters {
+  display: grid;
+  gap: 8px;
+  padding: 0 22px 16px;
+}
+.radar-filters > div {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.radar select,
+.radar-filters label {
+  padding: 0 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  height: 36px;
+  font-size: 13px;
+  max-width: 100%;
+  min-width: 0;
+}
+.radar-filters label {
+  flex: 1 1 190px;
+}
+.radar-filters input {
+  width: 100%;
+  outline: 0;
+  min-width: 0;
+}
+.radar-filters label:focus-within {
+  outline: 2px solid var(--accent);
+}
+.radar-filters > div:first-child select {
+  flex: 0 1 170px;
+}
+.radar-filters button {
+  margin-left: auto;
+  color: var(--accent);
+}
+.radar-message {
+  padding: 9px 22px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--orange) 12%, var(--paper));
+  color: var(--ink);
+}
+.radar-empty {
+  padding: 42px 22px;
+  text-align: center;
+}
+.radar-stats {
+  font-size: 13px;
+  background: var(--ground);
+  border-block: 1px solid var(--line);
+  padding: 12px 22px;
+}
+.radar-stats p {
+  margin-top: 4px;
+}
+.radar li + li {
+  border-top: 1px solid var(--line);
+}
+.change-row {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) 98px 91px 90px;
+  gap: 12px;
+  align-items: center;
+  padding: 13px 22px;
+  font-size: 13px;
+}
+.change-row time {
+  font-weight: 550;
+}
+.change-page strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.change-page div {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.change-page span {
+  color: var(--accent);
+  font-weight: 600;
+}
+.change-page .log-type {
+  color: var(--text);
+}
+.change-page .new,
+.delta.plus {
+  color: #087662;
+}
+.dark .change-page .new,
+.dark .delta.plus {
+  color: #5de7ca;
+}
+.delta {
+  font-size: 12px;
+  font-weight: 580;
+}
+.delta.minus {
+  color: #b13b46;
+}
+.dark .delta.minus {
+  color: #ffa5a1;
+}
+.change-row button {
+  color: var(--accent);
+  padding: 0;
+}
+.expanded-row button svg {
+  transform: rotate(180deg);
+}
+.expanded-row .change-row {
+  background: var(--tint);
+}
+.inspection {
+  padding: 16px 22px 18px;
+  font-size: 13px;
+  border-left: 3px solid var(--accent);
+}
+.inspection p {
+  margin: 12px 0;
+}
+.record-links {
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.record-links a {
+  flex-wrap: wrap;
+}
+.record-links.credit {
+  font-size: 12px;
+  margin-top: 8px;
+  gap: 6px;
+}
+.excerpt-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.excerpt-pair > div {
+  border-radius: 8px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--orange) 10%, var(--paper));
+}
+.excerpt-pair .added {
+  background: color-mix(in srgb, var(--green) 10%, var(--paper));
+}
+.excerpt-pair pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+  margin-top: 6px;
+}
+.radar-more {
+  display: flex;
+  margin: 14px auto;
+}
+@media (min-width: 801px) and (max-width: 1000px) {
+  nav a svg {
+    display: none;
+  }
+  header {
+    gap: 14px;
+  }
+  nav {
+    gap: 12px;
+  }
+}
+@media (max-width: 1060px) {
+  .radar .desk {
+    width: 96%;
+  }
+  .radar-grid {
+    grid-template-columns: 224px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .change-row {
+    grid-template-columns: 56px minmax(0, 1fr) 76px 72px 72px;
+    gap: 8px;
+    padding-inline: 14px;
+  }
+  .radar-menu button {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .radar-filters > div:first-child select {
+    flex: 1 1 135px;
+  }
+}
+@media (max-width: 860px) {
+  .radar-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .radar-grid > div:first-child {
+    display: contents;
+  }
+  .radar-links {
+    order: 3;
+  }
+  .radar-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .radar-menu button {
+    width: auto;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .radar-menu button[aria-pressed='true'] {
+    border-color: var(--accent);
+  }
+  .radar-menu h2 {
+    display: none;
+  }
+  .radar-menu small {
+    width: 100%;
+    padding: 0;
+    margin: 3px 0 0;
+    border: none;
+  }
+}
+@media (max-width: 620px) {
+  .mobile-filters,
+  .mobile-reset {
+    display: inline-flex;
+  }
+  .mobile-reset {
+    color: var(--accent);
+    margin: 0 12px 10px;
+  }
+  .fold-filters {
+    display: none;
+  }
+  nav a svg {
+    display: none;
+  }
+  .radar .desk {
+    width: 94%;
+    padding: 14px 0 24px;
+  }
+  .radar-head {
+    margin-bottom: 12px;
+  }
+  .monitor {
+    width: 100%;
+  }
+  .monitor span {
+    flex: 1;
+    display: block;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .monitor i {
+    display: inline-block;
+  }
+  .radar-menu button {
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+  .radar-menu button svg {
+    display: none;
+  }
+  .radar-bar,
+  .radar-stats,
+  .radar-message,
+  .inspection {
+    padding: 12px;
+  }
+  .radar-bar h2 {
+    font-size: 17px;
+  }
+  .radar-filters {
+    padding: 0 12px 12px;
+  }
+  .radar-filters > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .radar-filters label {
+    grid-column: span 2;
+  }
+  .radar select {
+    padding-inline: 4px;
+    font-size: 12px;
+    width: 100%;
+  }
+  .radar-stats select {
+    width: auto;
+  }
+  .radar-stats {
+    font-size: 12px;
+  }
+  .change-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 5px 12px;
+    padding: 12px;
+  }
+  .change-page {
+    grid-row: 1;
+    grid-column: 1/3;
+  }
+  .change-row time {
+    grid-row: 1;
+    grid-column: 3;
+    text-align: right;
+  }
+  .change-row button {
+    padding-inline: 5px;
+  }
+  .excerpt-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 355px) {
+  nav a {
+    font-size: 11px;
+  }
+}

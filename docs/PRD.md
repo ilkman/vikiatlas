@@ -1,6 +1,6 @@
 # Product requirements
 
-**VikiAtlas · Turkish Wikipedia · Contributor Discovery Center / local pilot**
+**VikiAtlas · Turkish Wikipedia · Discovery, atlas and VikiRadar local pilot**
 
 ## Outcome
 
@@ -10,7 +10,7 @@ The main product hypothesis is that understanding a small neighborhood before su
 
 ## People and tasks
 
-The table includes future use cases. F1–F7 and D1–D7 define the implemented scope. Patrol, shared lists and change tracking remain on the [roadmap](ROADMAP.md).
+The table includes future use cases. F1–F7, D1–D7 and R1–R5 define the local scope. Persistent monitoring, shared lists and hosting remain on the [roadmap](ROADMAP.md).
 
 | Person | Starting question | Successful handoff |
 | --- | --- | --- |
@@ -50,7 +50,19 @@ A connection means a page link recorded by MediaWiki. A mutual relationship coun
 
 The [audit](DISCOVERY.md) distinguishes local acceptance from public rollout. These are contributor-selected worklists. No individual recommendation, priority score or participant success rate is claimed.
 
-### Example journey
+## Phase 3 acceptance
+
+| ID | Contributor outcome | Verification |
+| --- | --- | --- |
+| R1 | Choose a review queue | Separate non-redirect article activity, new articles, repeated article changes, public logs and all supported namespaces. Never infer pending status or contributor risk. |
+| R2 | Inspect evidence | Check event time, bot and minor flags, net bytes and exact record. Validate public revision identity, parent and visibility on demand. Treat excerpts as text. Keep actions on Wikipedia. |
+| R3 | Follow new arrivals | Share bounded reads, deduplicate IDs, sort late arrivals, expose interruptions and partial windows, expire stale data and stop polling when paused or hidden. Exercise the roadmap replay. |
+| R4 | Retain reading position | Hold insertions for explicit acceptance, retire unavailable rows, keep filters in tab memory and support progressive loading, keyboard operation and both languages and themes down to 320 px. |
+| R5 | Interpret counts | Show the selected observation interval and acquisition time. Count only retained matching observations. Keep limits, review permissions and coverage uncertainty visible. |
+
+See [VikiRadar](RADAR.md) for selection rules. The production event latency target requires a separate observation study.
+
+## Example atlas journey
 
 Search for Ankara, choose the main article, toggle **Giden**, inspect an outgoing title and open the same result in **Liste**. Follow the article, inspect its short extract, open the source in a new tab and use Back to resume the previous graph. A copied link identifies the center. Reopening it may produce different neighbors after edits. A reproducible historical worklist will require a snapshot identifier.
 

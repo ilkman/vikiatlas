@@ -13,12 +13,15 @@ Türkçe Vikipedi’de katkı verebileceğiniz bir madde bulun, önerinin dayand
 1. **Ana sayfa** ek kaynak istenen maddelerden en çok dördünü gösterir. **Katkı merkezi** içinde ek kaynak, kaynaksız ifadeler, öksüz maddeler, kategorisiz maddeler, biçem düzenleme veya kırmızı bağlantılar arasından bir görev seçin.
 2. Ek kaynak, kaynaksız ifadeler, öksüz maddeler ve biçem düzenleme listelerinde **Konu** için İstanbul ya da **Kategori** için Örümcekler yazmayı deneyin. **Kanıt** bölümünde alınma zamanına bakın, madde sürümünü güncel kayıtla karşılaştırın. Kırmızı bağlantılar için kaynak madde olarak Ankara’yı deneyin.
 3. **Madde atlası** içinde **/** ile aramayı açın. Bir madde seçin ve bağlantı yönlerini grafikte veya **Liste** görünümünde inceleyin. Giriş metnindeki komşuları süzebilir, bir başlığı kaydedebilir veya bağlantıyı paylaşabilirsiniz. Dünya simgesinden arayüz dilini değiştirebilirsiniz.
+4. **VikiRadar** ile madde değişikliklerini, yeni maddeleri veya günlük kayıtlarını süzün. **İncele** ile sürümleri kontrol edin. **Fark** bağlantısı tam karşılaştırmayı Vikipedi’de açar. Yeni kayıtları hazır olduğunuzda listeye alın.
 
 ![İstanbul maddesinin örneklenmiş bağlantıları ve madde ayrıntıları](docs/screenshots/atlas.png)
 
 [Diğer ekran görüntüleri ve doğrulama örnekleri](docs/DISCOVERY.md) · 24 Aralık 2026 tarihli yerel uygulama. Panorama © Juraj Patekar, CC BY 2.0. İstanbul alıntısı © Türkçe Vikipedi katkıda bulunanları, CC BY-SA 4.0. [Kaynaklar ve yapılan değişiklikler](frontend/public/THIRD_PARTY.md).
 
 ## Sonuçları yorumlarken
+
+- [VikiRadar](http://127.0.0.1:8000/#/radar) açıkken yaklaşık 20 saniyede bir seçili ad alanlarını kontrol eder. Son 15 dakikadaki en fazla 200 kaydı tarar. Sayılar yalnızca örnekleme aittir. Kesintide kayıtlar atlanabilir. Bir değişikliğin listede olması, inceleme beklediğini göstermez. [Kapsam ve sınırlar](docs/RADAR.md).
 
 - Listeler sınırlıdır. Dizinler gecikebilir, şablonlardan gelen bağlantılar yanıltıcı olabilir. Atlas en çok 24 komşu gösterir. Bir başlığın görünmemesi, bağlantı olmadığı anlamına gelmez.
 - **Kırmızı bağlantı kayda değerlik kanıtı değildir.** Farklı yazımları, yönlendirmeleri ve güvenilir kaynakları kontrol edin. Bazen mevcut bir maddeye bağlantı vermek yeterlidir.

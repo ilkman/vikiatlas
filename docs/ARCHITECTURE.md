@@ -13,6 +13,8 @@ FastAPI, single Uvicorn process
   /api/search           validate input -> cached prefix search
   /api/discover         validate selection -> cached public evidence
   /api/graph            validate input -> cached neighborhood
+  /api/radar            shared, rolling RecentChanges window
+  /api/radar/revision   observed change ID -> uncached public revision check
   /api/health           local process only
        | fixed HTTPS destination, identified HTTPX client
 Turkish Wikipedia Action API
@@ -25,6 +27,7 @@ In development Vite serves the frontend and proxies the API. In the built versio
 | [backend/main.py](../backend/main.py) | ASGI lifetime, HTTP contracts, security headers, static serving and sanitized errors |
 | [backend/mediawiki.py](../backend/mediawiki.py) | Shared provider session, concurrency, budgets, retry, memory cache |
 | [backend/atlas.py](../backend/atlas.py) | Normalize, resolve, sample, verify and validate response models |
+| [radarData](../frontend/src/radarData.ts), [radarModel](../frontend/src/radarModel.ts), [useRadar](../frontend/src/useRadar.ts), [Radar](../frontend/src/Radar.tsx) | Activity contracts, selection and reconciliation, polling lifecycle and review interface |
 | [data.ts](../frontend/src/data.ts) and [useArticle.ts](../frontend/src/useArticle.ts) | Browser contracts, graph construction, navigation, cancellation, dated fallback and local preferences |
 | [routes](../frontend/src/routes.ts), [Discovery](../frontend/src/Discovery.tsx), [useDiscovery](../frontend/src/useDiscovery.ts) | Typed fragments, home, task selection, evidence rows, cancellable reads and freshness |
 | [App](../frontend/src/App.tsx), [Search](../frontend/src/Search.tsx), [Graph](../frontend/src/Graph.tsx), [Details](../frontend/src/Details.tsx) | Workspace, command input, spatial view, accessible list and article inspector |
@@ -37,6 +40,8 @@ The built-in machine-readable schema is at [local OpenAPI](http://127.0.0.1:8000
 | GET | Request | Success |
 | --- | --- | --- |
 | `/api/health` | None | `{"status":"ok"}`. No network dependency. Probes must not trigger upstream traffic. |
+| `/api/radar` | None | trwiki, UTC start, end and fetched_at, partial and up to 200 events keyed by rcid. See [activity contract](RADAR.md). |
+| `/api/radar/revision` | Positive integer rcid from the current sample | Public revision and optional parent, respective timestamps, fetched_at, nullable summary and bounded before/after text. Unavailable or inconsistent records fail closed. |
 | `/api/search` | `q` and optional integer `offset` in 0…72, in steps of eight | `hits` of up to eight {id,title} pairs, nullable `next_offset`, `project`, UTC `fetched_at` |
 | `/api/discover` | `kind`, optional `scope`, `q` and `offset` | `project`, normalized selection, `source`, `items`, `next_offset`, UTC `fetched_at`, `partial` |
 | `/api/graph` | `title` | `center`, `nodes` including center, directed `edges` as [source ID, target ID], center `revision`, shortened plain-text `extract`, `fetched_at`, `project`, `partial`, `lead_ids`, `redirected_from`, `excluded_redirects` |
@@ -82,12 +87,14 @@ All feeds are bounded to 12 candidates per request. Non-red offsets are multiple
 | A9 | Serial HTTP attempts with shared per-key tasks | Give queued searches a turn between graph calls, keep one in-flight HTTP request, coalesce concurrent misses and reserve part of each window. No per-visitor identifiers. |
 | A10 | Keep bounded SVG, load peer proofs on expansion | The [measurements](DISCOVERY.md) stay below the pilot threshold. A second renderer, streamed graph API, persistent database and background workers have no measured need here. |
 | A11 | Explicit hosted build mode | Embed the clean checkout’s Git SHA in both source links, verify bundled notices and reject unexpected output. Local development works without Git metadata. The [operator](TOOLFORGE.md) must still confirm public access to the matching source. |
+| A12 | Demand-driven overlapping RecentChanges windows | One or two identified reads, 15-second shared cache, bounded replacement and no idle ingestion. Accept sampling and visible gaps. Revisit EventStreams and reconciliation if measured lag or clipping warrants a separate authorized worker. |
+| A13 | Inspect one observed revision pair on demand | Check identity, parentage, visibility, sizes and timestamps. For small wikitext pairs, trim shared ends locally. Avoid passing HTML, retaining text or adding parser dependencies. Native comparisons remain authoritative. |
 
 The [research record](RESEARCH.md) contains the official documentation used for compatibility and policy decisions. The pilot measures these choices only on the local setup.
 
 ## Safeguards and failure modes
 
-- A lifespan-scoped asynchronous client calls a fixed HTTPS endpoint. It never uses a user-supplied host, wiki token, browser cookies or forwarded IP. Outbound requests identify VikiAtlas and its repository. No visitor-specific limiting keys. The process allows 180 validated application reads and 90 upstream attempts per rolling minute with one active HTTP attempt. Each operation has ten reserved slots in both windows. The remaining capacity is shared. Up to eight distinct loaders may be pending, five per operation. Duplicates join an existing task. The serial gate covers HTTP attempts and cooldown updates, releasing during backoff. Cookies are cleared before each attempt. Cache hits bypass loader contention.
+- A lifespan-scoped asynchronous client calls a fixed HTTPS endpoint. It never uses a user-supplied host, wiki token, browser cookies or forwarded IP. Outbound requests identify VikiAtlas and its repository. No visitor-specific limiting keys. The process allows 180 validated application reads and 90 upstream attempts per rolling minute with one active HTTP attempt. Search, graph and discovery each have ten reserved slots in both windows. Radar spends shared capacity only, capped at 45 admissions and 22 attempts. An inspection checks sample membership and can use a second admission. Up to eight distinct loaders may be pending, five per existing operation and three across radar. Duplicates join an existing task. The serial gate covers HTTP attempts and cooldown updates, releasing during backoff. Cookies are cleared before each attempt. Cache hits bypass loader contention.
 - Cache up to 256 successful validated responses. Normalize keys by operation, term and search offset. TTL is 90 seconds for suggestions, 300 for discovery and 600 for graphs. Expired entries are removed on subsequent access. A request to refresh may still return the same cached timestamp. Cached search terms can remain in process memory until eviction or exit.
 - Each provider operation gets at most three attempts with 1 and 2 second backoff for ordinary transient failures. Honor both Retry-After formats. Apply a shared cooldown of at least five seconds for pressure and maxlag. Long waits return a busy response. Six-second HTTPX timeouts and a 22-second overall loader deadline limit a stall. A canceled browser request can still finish upstream. A single slow attempt, simultaneous pressure on all modules or provider cooldown can still affect all visitors.
 - Treat Wikipedia text as untrusted. Render plain text in React with no HTML injection. Use numeric page and revision IDs plus fixed-host, encoded query parameters for title checks. Copied links omit unrelated URL query parameters. Fragments can contain titles and filters. Production headers restrict resources, framing, referrers and caching. Inline styles are permitted for dynamic layout. Frontend dependencies, photo and font are served locally. The source link must point to the served version before release.

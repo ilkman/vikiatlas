@@ -7,6 +7,7 @@ Teknik belgeler İngilizcedir. İlk katkı için ekran görüntülerinden bir ö
 | Konu · Guide | What it covers |
 | --- | --- |
 | [Örnekler ve ekran görüntüleri · Evidence](DISCOVERY.md) | Actual screens, verification queries, false positives and sample costs |
+| [VikiRadar · Recent activity](RADAR.md) | Review queues, revision previews, recovery and coverage limits |
 | [Katkı · Contributing](../CONTRIBUTING.md) | Issues, branches, review, privacy and rights |
 | [Geliştirme · Development](DEVELOPMENT.md) | Setup, offline tests, optional live reads and build checks |
 | [Kapsam · Product requirements](PRD.md) | User tasks, current acceptance criteria and proposed measures |

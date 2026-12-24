@@ -3,7 +3,7 @@
 import re
 import unicodedata
 from collections.abc import Awaitable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol, Self
 
 from pydantic import BaseModel, Field, model_validator
@@ -495,3 +495,272 @@ class ActionDiscovery:
             "next_offset": None,
             "partial": partial,
         }
+
+
+# VikiRadar uses the wiki's recent change identity across both revisions and public logs.
+RADAR_PAGE = 100
+RADAR_NAMESPACES = (0, 1, 4, 10, 14)
+LOG_ACTIONS = {
+    ("delete", "delete"): "delete",
+    ("delete", "restore"): "restore",
+    ("move", "move"): "move",
+    ("move", "move_redir"): "move",
+    ("protect", "protect"): "protect",
+    ("protect", "modify"): "modify",
+    ("protect", "unprotect"): "unprotect",
+}
+type EventKind = Literal[
+    "edit", "new", "delete", "restore", "move", "protect", "modify", "unprotect"
+]
+MAX_ID = 2**53 - 1
+
+
+class Change(BaseModel):
+    rcid: int = Field(gt=0, le=MAX_ID)
+    kind: EventKind
+    ns: int
+    title: str = Field(min_length=1, max_length=512)
+    page: int | None = Field(default=None, gt=0, le=MAX_ID)
+    timestamp: datetime
+    bot: bool
+    log: int | None = Field(default=None, gt=0, le=MAX_ID)
+    revision: int | None = Field(default=None, gt=0, le=MAX_ID)
+    parent: int | None = Field(default=None, gt=0, le=MAX_ID)
+    minor: bool | None = None
+    redirect: bool | None = None
+    before: int | None = Field(default=None, ge=0, le=MAX_ID)
+    after: int | None = Field(default=None, ge=0, le=MAX_ID)
+
+
+class Activity(BaseModel):
+    project: Literal["trwiki"]
+    start: datetime
+    end: datetime
+    fetched_at: datetime
+    partial: bool
+    items: list[Change] = Field(max_length=2 * RADAR_PAGE)
+
+
+class Inspection(BaseModel):
+    project: Literal["trwiki"]
+    rcid: int
+    revision: int
+    parent: int | None
+    timestamp: datetime
+    previous_at: datetime | None
+    fetched_at: datetime
+    comment: str | None = Field(max_length=500)
+    removed: str | None = Field(max_length=320)
+    added: str | None = Field(max_length=320)
+
+
+def hidden(record: Payload) -> bool:
+    return any(key.endswith(("hidden", "suppressed")) for key in record)
+
+
+def utc_instant(value: str) -> datetime:
+    if not value.endswith("Z"):
+        raise ValueError
+    return datetime.fromisoformat(value)
+
+
+def number(row: Payload, key: str, minimum: int = 0) -> int:
+    value = row[key]
+    if type(value) is not int or not minimum <= value <= MAX_ID:
+        raise ValueError
+    return value
+
+
+def visible_hash(row: Payload) -> bool:
+    return isinstance(row.get("sha1"), str) and bool(row["sha1"].strip())
+
+
+def change(row: Payload) -> Change | None:
+    kind = row["type"]
+    fields = {}
+    if kind == "log":
+        kind = LOG_ACTIONS.get((row["logtype"], row["logaction"]))
+        if kind is None:
+            return None
+        fields["log"] = number(row, "logid", 1)
+    elif kind in ("edit", "new"):
+        if not visible_hash(row) or not row["pageid"] or not row["revid"]:
+            raise ValueError
+        if (number(row, "old_revid") == 0) != (kind == "new") or row["old_revid"] == row["revid"]:
+            raise ValueError
+        if row["minor"] is None or row["redirect"] is None:
+            raise ValueError
+        fields.update(
+            revision=row["revid"],
+            parent=row["old_revid"] or None,
+            minor=row["minor"],
+            redirect=row["redirect"],
+            before=number(row, "oldlen"),
+            after=number(row, "newlen"),
+        )
+    else:
+        raise ValueError
+    if row["ns"] not in RADAR_NAMESPACES or not row["title"].strip():
+        raise ValueError
+    return Change.model_validate(
+        dict(
+            rcid=row["rcid"],
+            kind=kind,
+            ns=row["ns"],
+            title=row["title"],
+            page=number(row, "pageid") or None,
+            timestamp=utc_instant(row["timestamp"]),
+            bot=row["bot"],
+            **fields,
+        ),
+        strict=True,
+    )
+
+
+async def activity(wiki: MediaWiki, end: datetime | None = None) -> Payload:
+    """Replace the entire bounded sample on refresh, including visibility changes."""
+    end = (end or datetime.now(UTC)).replace(microsecond=0)
+    start = end - timedelta(minutes=15)
+    seen: dict[int, Change] = {}
+    excluded: set[int] = set()
+    cursor = {}
+    partial = False
+    for _ in range(2):
+        data = await wiki.read(
+            list="recentchanges",
+            rctype="edit|new|log",
+            rcnamespace="|".join(map(str, RADAR_NAMESPACES)),
+            rcstart=int(end.timestamp()),
+            rcend=int(start.timestamp()),
+            rclimit=RADAR_PAGE,
+            rcprop="title|timestamp|ids|sizes|flags|loginfo|redirect|sha1",
+            **cursor,
+        )
+        rows = data["query"]["recentchanges"]
+        if not isinstance(rows, list) or len(rows) > RADAR_PAGE:
+            raise ValueError
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError
+            # A hidden copy wins, even across a continuation boundary.
+            if hidden(row) or IDENTIFIER.search(row["title"]):
+                partial = True
+                if "rcid" in row:
+                    excluded.add(row["rcid"])
+                    seen.pop(row["rcid"], None)
+                continue
+            item = change(row)
+            if item is None or item.rcid in excluded:
+                continue
+            if not start <= item.timestamp <= end or seen.get(item.rcid, item) != item:
+                raise ValueError
+            seen[item.rcid] = item
+        if "continue" not in data:
+            if data.get("batchcomplete") is not True:
+                raise ValueError
+            break
+        cursor = data["continue"]
+        if set(cursor) != {"rccontinue", "continue"} or not all(
+            isinstance(v, str) and 0 < len(v) <= 128 for v in cursor.values()
+        ):
+            raise ValueError
+    else:
+        partial = True
+    return dict(
+        project="trwiki",
+        start=start,
+        end=end,
+        fetched_at=datetime.now(UTC),
+        partial=partial,
+        items=sorted(seen.values(), key=lambda event: (event.timestamp, event.rcid), reverse=True),
+    )
+
+
+# Omit excerpts containing common account/address signatures, including in edit summaries.
+IDENTIFIER = re.compile(r"~\d{4,}[-–]|(?:\d{1,3}\.){3}\d{1,3}|::|(?:[0-9a-f]{1,4}:){3}", re.I)
+
+
+def excerpt(value: str, limit: int) -> str | None:
+    if IDENTIFIER.search(value):
+        return None
+    return value if len(value) <= limit else value[: limit - 1] + "…"
+
+
+def changed_span(old: str, new: str) -> tuple[str | None, str | None]:
+    """Trim shared ends in linear time. The middle may include unchanged context."""
+    left = 0
+    size = min(len(old), len(new))
+    while left < size and old[left] == new[left]:
+        left += 1
+    right = 0
+    while right < size - left and old[-right - 1] == new[-right - 1]:
+        right += 1
+    if IDENTIFIER.search(old) or IDENTIFIER.search(new):
+        return None, None
+    return tuple(excerpt(s[left : len(s) - right], 320) for s in (old, new))
+
+
+async def inspect_revision(wiki: MediaWiki, event: Payload) -> Payload:
+    """Check both visible revisions and their relationship in one uncached read."""
+    current, parent = event["revision"], event["parent"]
+    preview = bool(parent and event["before"] + event["after"] <= 65536)
+    data = await wiki.read(
+        prop="revisions",
+        revids=f"{current}|{parent}" if parent else current,
+        rvslots="main",
+        rvprop="ids|timestamp|size|sha1|comment" + ("|content|contentmodel" if preview else ""),
+    )
+    query = data["query"]
+    pages = query.get("pages", [])
+    if (
+        len(pages) != 1
+        or "badrevids" in query
+        or "continue" in data
+        or not data.get("batchcomplete")
+    ):
+        raise Problem(404, "missing")
+    page = pages[0]
+    if (
+        hidden(page)
+        or "missing" in page
+        or number(page, "pageid", 1) != event["page"]
+        or number(page, "ns") != event["ns"]
+        or page["title"] != event["title"]
+    ):
+        raise Problem(404, "missing")
+    records = page.get("revisions", [])
+    revisions = {number(rev, "revid", 1): rev for rev in records}
+    expected = {current, parent} if parent else {current}
+    if set(revisions) != expected or len(records) != len(expected):
+        raise Problem(404, "missing")
+    for rev in records:
+        if hidden(rev) or not visible_hash(rev) or (preview and hidden(rev["slots"]["main"])):
+            raise Problem(404, "missing")
+    latest = revisions[current]
+    stamp = utc_instant(latest["timestamp"])
+    if (
+        number(latest, "parentid") != (parent or 0)
+        or stamp != event["timestamp"]
+        or number(latest, "size") != event["after"]
+        or (parent and number(revisions[parent], "size") != event["before"])
+    ):
+        raise Problem(404, "missing")
+    removed = added = None
+    if preview:
+        slots = [revisions[n]["slots"]["main"] for n in (parent, current)]
+        if all(slot["contentmodel"] == "wikitext" for slot in slots):
+            texts = [slot["content"] for slot in slots]
+            if sum(len(s.encode()) for s in texts) <= 65536:
+                removed, added = changed_span(*texts)
+    return dict(
+        project="trwiki",
+        rcid=event["rcid"],
+        revision=current,
+        parent=parent,
+        timestamp=stamp,
+        previous_at=utc_instant(revisions[parent]["timestamp"]) if parent else None,
+        fetched_at=datetime.now(UTC),
+        comment=excerpt(latest.get("comment", ""), 500) or None,
+        added=added,
+        removed=removed,
+    )

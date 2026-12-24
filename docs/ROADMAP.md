@@ -13,6 +13,10 @@ Progress is gated by evidence and available permissions. Thresholds for future m
 | 5 · Private workspace / security and privacy reviewers | Optional OAuth, private lists, self-analytics, watchlist reads and opt-in notifications | Approved consumer and retention plan. Tests for session fixation, callback state, cross-account isolation, revocation, deletion and unsubscribing. Zero private entries in shared caches or logs. Anonymous discovery continues through identity outages. |
 | 6 · Collaboration / project stewards | WikiProject queues, assignments with expiry, notes, handoffs, moderation and another approved wiki | Run a consented group pilot. Concurrent claims yield one owner, expiration releases work, reports reach an identified steward and no hidden data appears in export. Repeat the provider contract suite on a second project without Turkish-specific hardcoding. |
 
+### Phase 3 status
+
+The [local activity workspace](RADAR.md) uses overlapping reads on demand. The [synthetic replay and local tests](VALIDATION.md) cover deduplication and recovery. The hosted p95 event-to-display gate remains open. Measure acquisition to first available notification separately from the reader’s decision to accept rows. Include clipped windows and outages in the report. Require authorized observation, documented removals and sustainable quotas before considering a continuous worker. Topic feeds and durable replay remain proposals.
+
 ## Next decisions
 
 1. Extend the initial three-title check to the 20-title panel. Independently audit inbound and peer edges, template leakage, alias losses and precision of red-link repair suggestions. Include direct markup, redirects, short leads and malformed wikitext.

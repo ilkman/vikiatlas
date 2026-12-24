@@ -13,12 +13,15 @@ Find a Turkish Wikipedia article to improve, inspect the evidence behind the sug
 1. **Home** previews up to four articles requesting more citations. In **Discovery**, choose more citations, unsourced claims, orphaned articles, uncategorized articles, style cleanup or red links.
 2. For more citations, unsourced claims, orphaned articles and style cleanup, try İstanbul as a **Topic** or Örümcekler as a **Category**. Open **Evidence**, check the retrieval time and compare the article revision with the current record. For red links, try Ankara as the referring article.
 3. In **Article atlas**, press **/** to search. Select an article and inspect link directions on the graph or in **List**. Filter to neighbors linked in the lead, save a title or share a link. Use the globe menu to switch the interface from Turkish to English.
+4. In **VikiRadar**, filter article changes, new articles or log entries. Select **Inspect** to check revision evidence. **Diff** opens the full comparison on Wikipedia. Show incoming records when you are ready.
 
 ![Article atlas showing sampled links and article details for İstanbul](docs/screenshots/atlas.png)
 
 [More screenshots and verification examples](docs/DISCOVERY.md) · Local application on 24 December 2026. Panorama © Juraj Patekar, CC BY 2.0. İstanbul excerpt © Turkish Wikipedia contributors, CC BY-SA 4.0. [Sources and modifications](frontend/public/THIRD_PARTY.md).
 
 ## Interpreting results
+
+- [VikiRadar](http://127.0.0.1:8000/#/radar) checks selected namespaces about every 20 seconds while open. It examines up to 200 records from the last 15 minutes. Counts describe the sample only. Interruptions can leave gaps. An entry does not imply that review is pending. [Scope and limitations](docs/RADAR.md).
 
 - Lists are bounded. Indexes can lag and template links can mislead. The atlas shows up to 24 neighbors. Absence from the sample cannot rule out a link.
 - **A red link does not establish notability.** Check alternate titles, redirects and reliable sources. Linking to an existing article may be enough.

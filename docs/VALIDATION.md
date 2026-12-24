@@ -6,6 +6,25 @@ The [development guide](DEVELOPMENT.md) describes the offline suite and its scop
 
 A separate read-only review assessed both languages, evidence, data handling, contributor workflows and hosting readiness. It found ambiguous filter instructions and incomplete artifact checks. Both READMEs now name the supported tasks. Hosted verification checks the entry point, referenced assets and exact checkout URL. A local dirty checkout was rejected in hosted mode. Public reachability of the matching source remains an operator check.
 
+## Phase 3 · VikiRadar
+
+Local checks on 24 December 2026 used Python 3.14.4, Node 24.14.1 and headless Edge. See the [method and limits](RADAR.md) and [commands](DEVELOPMENT.md).
+
+| Area | Evidence |
+| --- | --- |
+| Activity smoke | The opt-in radar check at 20:08:26 UTC read two pages in 542.3 ms. It returned 200 observations (72 edits, 8 creations, 120 deletions) across supported namespaces, 50,778 response bytes and a remaining coverage warning. One additional public revision read verified the pair and returned a preview in 158.0 ms. No content was recorded. |
+| Cache and bundle | The same local ASGI run measured 0.91 ms p95 over 30 warm reads, nearest rank, with no additional provider attempts. Python gzip on the phase build measured 144,410 bytes JS and 10,210 bytes CSS excluding fonts and images. |
+| Synthetic provider replay | Python processed 100 shuffled batches totaling 10,000 deliveries with 1,000 duplicates. Three forced failures at zero-based batches 7, 42 and 89 were retried against the mock. All 9,000 expected IDs appeared once in sorted results. This exercises the domain path separately from network timing. |
+| Synthetic browser model | A second 10,000-record run repeated 1,000 IDs across windows. The reconciliation test checked 9,000 distinct insertions, all three interruption notices and all three clipped gaps, plus a prolonged absence. Separate tests check cached repeats, visibility retirement and stale flags. Neither test establishes continuous coverage. |
+| Regression | 81 pytest, 25 Vitest and 15 Playwright cases passed. Tests include shared loaders, pressure, cancellation, invalid fields, hidden records, unsafe text, Turkish casing, exact links, Back, delayed insertion, expiry, retry timing and both older modules. Local dependency audits reported no known vulnerabilities in the pinned packages. |
+| Interface | Axe reported no violations on the tested light expanded view and dark mobile queue. Width checks included 1280, 1024, 921, 810, 720, 390 and 320 px with reduced motion. A separate local Edge view at 20:23:54 UTC returned 112 observations. Real screen readers, physical devices, moderation outcomes and sustained p95 event-to-display lag remain unverified. |
+
+### Activity review
+
+An independent read-only review found weak handling of malformed nullable fields, numeric booleans and compressed-response failures. It also found a small-window rate error and a potential double wait on inspection. The fixes tightened validation, error translation, retry timing and the end-to-end deadline, and broadened address screening. The frontend review reproduced a cached response ending an interruption prematurely and stale redirect flags on held rows. Recovery now requires an advancing bound and updates retained metadata. The displayed sample time stays separate from the latest retrieval. Minor flags are disabled for log-only views and long text previews support keyboard scrolling.
+
+These are local observations. No participant study, production load test or hosted service measurement was performed.
+
 ## Phase 2 · Contributor Discovery Center
 
 See the [evidence audit and actual screenshots](DISCOVERY.md) for per-task revision checks, an alternate-title false positive, template noise, cost and timing. Tests below ran on Windows with Python 3.14.4 and Node 24.14.1. See the [reproduction steps](DEVELOPMENT.md). The application version is 0.2.0.

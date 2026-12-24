@@ -8,6 +8,10 @@
 
 [Wv Istanbul banner.jpg](https://commons.wikimedia.org/wiki/File:Wv_Istanbul_banner.jpg) by [Juraj Patekar](https://www.flickr.com/people/80193169@N08), [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). istanbul.jpg is the Wikimedia Commons 960 px thumbnail, cropped to fit by the interface. No endorsement implied.
 
+## VikiRadar
+
+Recent activity and public log metadata come from [Turkish Wikipedia](https://tr.wikipedia.org/wiki/Special:RecentChanges). Revision excerpts and edit summaries are by Wikipedia contributors. Follow the linked versions, comparison and page history for attribution. Text may be shortened, matching ends removed and wiki markup shown literally. See [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and check the individual source for additional terms before reuse. No activity capture is bundled.
+
 ## Software
 
 VikiAtlas code and the project’s own V mark are distributed under [GNU AGPL version 3](https://github.com/ilkman/vikiatlas/blob/main/LICENSE). For the matching source of a hosted build follow **Kaynak kodu / Source code** in the application. This independent project is unaffiliated with the Wikimedia Foundation. Wikipedia and Wikimedia names identify the data source and remain trademarks of their respective owner.
