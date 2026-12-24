@@ -1,0 +1,37 @@
+# VikiAtlas content and licenses
+
+## Turkish Wikipedia
+
+[İstanbul, revision 38850802](https://tr.wikipedia.org/w/index.php?oldid=38850802) by [Turkish Wikipedia contributors](https://tr.wikipedia.org/w/index.php?title=İstanbul&action=history). The dated example in data/istanbul.json includes a shortened plain-text excerpt without markup, distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Its revision and UTC retrieval time are recorded in the JSON. When refreshing the example, update this notice. For each requested page, the application links its article and source revision and indicates shortening. Verify any extra attribution requirements at the source before redistributing content.
+
+## Photograph
+
+[Wv Istanbul banner.jpg](https://commons.wikimedia.org/wiki/File:Wv_Istanbul_banner.jpg) by [Juraj Patekar](https://www.flickr.com/people/80193169@N08), [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). istanbul.jpg is the Wikimedia Commons 960 px thumbnail, cropped to fit by the interface. No endorsement implied.
+
+## Software
+
+VikiAtlas source is licensed under the GNU AGPL version 3. See [the repository](https://github.com/ilkman/vikiatlas). The production build includes [dependency notices](./licenses.md) and [Inter's license](./INTER-LICENSE.txt).
+
+The local button adapts the [shadcn/ui](https://github.com/shadcn-ui/ui) component. [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) provides styling utilities. Both are distributed under the MIT license.
+
+Copyright (c) 2023 shadcn
+
+Copyright (c) Tailwind Labs, Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
