@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="VikiAtlas",
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,
@@ -83,6 +83,24 @@ async def graph(request: Request, title: Term):
     term = atlas.normalize(title)
     return await wiki.cached(
         ("graph", term), 600, lambda: atlas.checked(atlas.Graph, atlas.graph(wiki, term))
+    )
+
+
+@app.get("/api/discover", response_model=atlas.Discovery)
+async def discover(
+    request: Request,
+    kind: atlas.Task,
+    scope: atlas.Scope = "all",
+    q: Annotated[str, Query(max_length=255)] = "",
+    offset: Annotated[int, Query(ge=0, le=atlas.LAST_BATCH, multiple_of=atlas.BATCH)] = 0,
+):
+    wiki = request.app.state.wiki
+    term = atlas.selection(kind, scope, q, offset)
+    provider: atlas.DiscoveryProvider = atlas.ActionDiscovery(wiki)
+    return await wiki.cached(
+        ("discover", kind, scope, term, offset),
+        300,
+        lambda: atlas.checked(atlas.Discovery, provider.discover(kind, scope, term, offset)),
     )
 
 

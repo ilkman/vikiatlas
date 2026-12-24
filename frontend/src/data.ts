@@ -1,5 +1,6 @@
 import { DirectedGraph } from 'graphology'
 import type { Copy, Language } from './i18n'
+import type { Selection } from './routes'
 
 export type Article = { id: number; title: string }
 export type SearchData = {
@@ -9,6 +10,9 @@ export type SearchData = {
   project: 'trwiki'
 }
 export type GraphData = {
+  lead_ids?: number[] | null
+  redirected_from?: string | null
+  excluded_redirects?: number
   center: Article
   nodes: Article[]
   edges: [number, number][]
@@ -17,6 +21,15 @@ export type GraphData = {
   fetched_at: string
   partial: boolean
   project: 'trwiki'
+}
+export type Evidence = { page: Article; revision: number; target: string | null }
+export type Discovery = Omit<Selection, 'offset'> & {
+  project: 'trwiki'
+  fetched_at: string
+  source: string
+  partial: boolean
+  items: Evidence[]
+  next_offset: number | null
 }
 export const kinds = ['mutual', 'outgoing', 'incoming'] as const
 export type Kind = (typeof kinds)[number]
@@ -31,12 +44,21 @@ export const timestamp = (iso: string, lang: Language) =>
     timeStyle: 'short',
   }).format(new Date(iso))
 
-export function hashTitle() {
-  try {
-    return decodeURIComponent(location.hash.slice(1)) || HOME
-  } catch {
-    return HOME
-  }
+export const wikiUrl = (title: string, params: Record<string, string> = {}) =>
+  'https://tr.wikipedia.org/w/index.php?' + new URLSearchParams({ title, ...params })
+export const revisionUrl = (id: number) => 'https://tr.wikipedia.org/w/index.php?oldid=' + id
+export function edgeUrl(from: Article, to: Article) {
+  return (
+    'https://tr.wikipedia.org/w/api.php?' +
+    new URLSearchParams({
+      action: 'query',
+      prop: 'links',
+      pageids: String(from.id),
+      pltitles: to.title,
+      plnamespace: '0',
+      format: 'jsonfm',
+    })
+  )
 }
 
 export function readPreference(key: string) {
@@ -67,11 +89,12 @@ function validArticle(page: Article) {
   )
 }
 
-export async function fetchData<T extends SearchData | GraphData>(
+export async function fetchData<T extends SearchData | GraphData | Discovery>(
   url: string,
   signal: AbortSignal,
 ): Promise<T> {
   const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]) })
+  if (res.status === 422 && (await res.json()).error === 'large') throw new Error('large')
   if (!res.ok)
     throw new Error(
       ({ 404: 'missing', 422: 'invalid', 429: 'busy', 503: 'busy' } as Record<number, string>)[
@@ -85,7 +108,38 @@ export async function fetchData<T extends SearchData | GraphData>(
     !Number.isFinite(Date.parse(result.fetched_at))
   )
     throw new Error()
-  if (url.startsWith('/api/search')) {
+  if (url.startsWith('/api/discover')) {
+    const params = new URLSearchParams(url.split('?')[1])
+    if (
+      !('items' in result) ||
+      result.kind !== params.get('kind') ||
+      result.scope !== (params.get('scope') ?? 'all') ||
+      typeof result.q !== 'string' ||
+      typeof result.partial !== 'boolean' ||
+      typeof result.source !== 'string' ||
+      !result.source ||
+      !Array.isArray(result.items) ||
+      result.items.length > 12 ||
+      !result.items.every(
+        (i) =>
+          validArticle(i.page) &&
+          Number.isSafeInteger(i.revision) &&
+          i.revision > 0 &&
+          (result.kind === 'red'
+            ? typeof i.target === 'string' &&
+              i.target.length > 0 &&
+              i.target.length <= 255 &&
+              i.page.title === result.source
+            : i.target === null),
+      ) ||
+      new Set(result.items.map((i) => i.target ?? i.page.id)).size !== result.items.length ||
+      (result.next_offset !== null &&
+        (result.next_offset !== Number(params.get('offset')) + 12 ||
+          result.next_offset > 72 ||
+          result.kind === 'red'))
+    )
+      throw new Error()
+  } else if (url.startsWith('/api/search')) {
     if (
       !('hits' in result) ||
       !Array.isArray(result.hits) ||
@@ -107,6 +161,11 @@ export async function fetchData<T extends SearchData | GraphData>(
       !result.edges.every((pair) => Array.isArray(pair) && pair.length === 2) ||
       typeof result.extract !== 'string' ||
       typeof result.partial !== 'boolean' ||
+      (result.redirected_from != null && typeof result.redirected_from !== 'string') ||
+      (result.excluded_redirects !== undefined &&
+        (!Number.isInteger(result.excluded_redirects) ||
+          result.excluded_redirects < 0 ||
+          result.excluded_redirects > 24)) ||
       !Number.isSafeInteger(result.revision) ||
       result.revision < 1
     )
@@ -114,6 +173,11 @@ export async function fetchData<T extends SearchData | GraphData>(
     const ids = new Set(result.nodes.map((n) => n.id))
     const pairs = new Set(result.edges.map(([a, b]) => a + ':' + b))
     if (
+      (result.lead_ids != null &&
+        (!Array.isArray(result.lead_ids) ||
+          !result.lead_ids.every(
+            (n) => Number.isSafeInteger(n) && pairs.has(result.center.id + ':' + n),
+          ))) ||
       ids.size !== result.nodes.length ||
       ids.size > 25 ||
       !result.nodes.some((n) => n.id === result.center.id && n.title === result.center.title) ||
@@ -133,7 +197,10 @@ export async function fetchData<T extends SearchData | GraphData>(
 
 export function failure(e: unknown): keyof Copy {
   return e instanceof Error &&
-    (e.message === 'missing' || e.message === 'busy' || e.message === 'invalid')
+    (e.message === 'missing' ||
+      e.message === 'busy' ||
+      e.message === 'invalid' ||
+      e.message === 'large')
     ? e.message
     : 'failed'
 }

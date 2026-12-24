@@ -35,3 +35,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+## Contributor discovery and documentation
+
+Discovery displays Turkish Wikipedia page titles and evidence from public MediaWiki indexes. Each result links to the article revision and a current verification query. The revision links reach article history and contributors. Index membership can change. No article history or author list is stored by discovery.
+
+The documentation screenshots under docs/screenshots show real retrieved data from 24 December 2026. The atlas excerpt uses the İstanbul revision credited above. The home panorama uses the same credited photograph, cropped with a shaded overlay. Screenshots are documentation only and are excluded from the web bundle.

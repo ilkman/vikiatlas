@@ -1,1 +1,1 @@
-"""VikiAtlas, read-only Turkish Wikipedia explorer."""
+"""VikiAtlas, a read-only Turkish Wikipedia contributor workspace."""

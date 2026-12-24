@@ -1,10 +1,41 @@
 # Local validation · 24 December 2026
 
-## Environment and scope
+## Phase 2 · Contributor Discovery Center
+
+See the [evidence audit and actual screenshots](DISCOVERY.md) for per-task revision checks, an alternate-title false positive, template noise, cost and timing. Tests below ran in the existing Python 3.14.4 virtual environment and Node 24.14.1 installation on Windows. Dependency pins are unchanged. The application version is 0.2.0.
+
+| Area | Observed result |
+| --- | --- |
+| Python | pip check, Ruff check and Ruff format check passed. 39 pytest cases cover API contracts, cache coalescing, rate windows, error handling, sampling, scope, revision drift, cookies, Unicode, incomplete negative evidence and malformed responses. |
+| Frontend | Prettier, 21 Vitest cases, strict TypeScript and production Vite build passed. Covered legacy routes, bad data, query encoding and direction parity. |
+| Security | npm audit and isolated pip-audit over the pinned requirements returned no known vulnerabilities. Inspected same-origin CSP, no-referrer, GET-only API, fixed destination, identifier handling, safe URL construction, plain text wiki labels and absence of browser-side third-party reads. No production proxy, penetration test or external security certification. |
+| Browser | 11 offline Playwright scenarios passed in headless Edge. The sandbox prevented the first Edge launch. The rerun used the normal host browser against the loopback test server. Covered previous atlas scenarios and discovery flow, filters, Back, loading, cancellation, refresh errors, stale and partial state, title injection, mobile reflow and dense list expansion. |
+| Accessibility | Axe returned no violations on the tested views, including the graph in both themes, home, red-link results and an expanded category result. Inspected 1440, 1366, 1280, 1024, 960, 390 and 320 px layouts. Automated width checks included 810 and 720 px. Physical devices, high zoom, screen readers and human comprehension remain unverified. |
+| Live | Separate local Edge session with server-side reads and no page requests to third parties. Verified home, Ankara, filtered Örümcekler, dark theme and graph/list evidence. The opt-in script succeeded on a complete run. The old İstanbul archive is unchanged. |
+
+### Independent review and fixes
+
+A separate read-only agent audited the foundation and changes with local files and mock transport. It ran no live or browser checks. The implementer separately exercised real evidence, the UI and accessibility.
+
+| Finding | Resolution |
+| --- | --- |
+| Invalid category/backlink properties could be mistaken for an empty set. Neighbor evidence could span two revisions. | Require valid arrays and completed negative checks. Reject contradictory identities, existence flags or observed revisions. Mock regressions cover both. |
+| Repeated malformed tags blocked the async loop. Decomposed Turkish input failed a filter. | Bound tag recognition and exclude nested opening delimiters. The reviewer measured roughly 131 ms falling to 0.6 ms for a synthetic 40 kB malformed input. Normalize before validating phrases. |
+| A hot prefix cache could exhaust all inbound capacity. The shared HTTP client could retain provider cookies. A huge retry header could overflow. | Reserve capacity on both windows, clear provider cookies before each attempt and safely handle excessive delay digits. Offline checks exercised protected reads after 160 search admissions and 70 graph attempts. Separate graph/search requests can interleave while still serializing upstream HTTP. |
+| Feed header claimed a match before a result. A tablet search popup could overflow. A recovery button had the wrong destination label and a storage alert lost button semantics. | Show neutral task instructions until evidence is present. Bound popup width, fix the label and use a separate dismissal control. |
+| A collapsed dense list mounted all peer evidence. | Mount on expansion and check the number of active anchors. |
+
+Browser inspection separately identified long labels colliding with the center and an accessible name mismatch on an abbreviated title. Repositioned labels, added direction glyphs, exposed the complete focus title and included the abbreviation in the accessible name. Retested with a long Turkish label and a live sample. Extreme label lengths and small screens still favor the text view.
+
+No launch permission, community outreach, participant study, replica access or wiki write occurred. The proposed public accuracy and participant gates are outstanding.
+
+## Foundation baseline · preserved for comparison
+
+### Environment and scope
 
 Initial checkout was main at bf16ee8, containing README and the AGPL license, with origin set to [ilkman/vikiatlas](https://github.com/ilkman/vikiatlas). Windows, PowerShell 7.7, Python 3.14.4, Node 24.14.1 and npm 11.11.0. Docker and the MariaDB CLI were absent. This pilot needs neither. A local virtual environment and lockfile-based npm install were used. Tests exercised the built frontend through FastAPI on loopback. No credential, Toolforge login or deployment was needed.
 
-## Results
+### Results
 
 | Check | Observation |
 | --- | --- |
@@ -15,7 +46,7 @@ Initial checkout was main at bf16ee8, containing README and the AGPL license, wi
 | Live browser | Started on İstanbul, typed ankara, selected Ankara and opened its Türkiye neighbor. Confirmed real API results and recentering. The samples had 90, 108 and 51 directed links respectively, each across 25 articles. Also checked backend responses for İzmir and Galata Kulesi, a redirect and namespace exclusion. |
 | Layout | Inspected desktop 1440×900, 1280×720, 1024×768 and phone 390×844 during development. Verified corrected light and dark startup, mobile inspector dismissal and text-list alternative. |
 
-## Measurements
+### Measurements
 
 One opt-in run of `python -m scripts.check_live` with the final local build reached the public API at 2026-12-24 14:27 UTC. Requests passed through the in-process ASGI transport, including real provider latency on misses. Warm reads excluded browser rendering and local TCP. No concurrent traffic or upstream load generation.
 
@@ -31,7 +62,7 @@ One opt-in run of `python -m scripts.check_live` with the final local build reac
 
 The two local font files and 119,496-byte Commons thumbnail are separate assets. A cold sample is one observation. There is no production service-level estimate. The checked-in capture has its own timestamp, independent of these checks.
 
-## Independent review
+### Independent review
 
 A separate read-only reviewer inspected implementation and dependencies, reproduced a malformed upstream failure with mock transport and checked the recorded graph using Graphology. The fixture contained 14 mutual, 6 outgoing and 4 incoming neighbors. Its 38 directed center links and 52 directed peer links reconcile to 90. The reviewer did not access Wikimedia or run browser tests. The implementer made and verified the following changes.
 
@@ -44,7 +75,7 @@ A separate read-only reviewer inspected implementation and dependencies, reprodu
 | Share URLs could propagate unrelated parameters, history text lacked browser caveat | Strip the query and explain browser history in both locales. Inspected in code. |
 | Low-contrast direction icons and overridden center glyph size | Darker icon colors, explicit center size, pre-paint sizing and theme. Reviewed desktop render and reran axe. |
 
-## Unverified items
+### Unverified items at foundation time
 
 - Toolforge Linux buildpack behavior, actual quotas, proxy logging, restart and rollback. The hosted CI result is recorded independently on the GitHub pull request.
 - Real screen reader workflows, touch devices, Safari and Firefox, accessibility conformance and participant outcomes. Review dense labels, very long titles, low-height screens and high zoom with contributors.

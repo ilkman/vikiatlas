@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { readPreference } from './data'
 import './styles.css'
+import './workspace.css'
 
 document.documentElement.classList.toggle('dark', readPreference('theme') === 'dark')
 createRoot(document.getElementById('root')!).render(<App />)

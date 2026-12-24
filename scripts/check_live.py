@@ -10,11 +10,11 @@ from pathlib import Path
 
 import httpx
 
-from backend.atlas import Graph, Search
+from backend.atlas import Discovery, Graph, Search
 from backend.main import app
 
 
-async def check(refresh: bool):
+async def check(refresh: bool, discovery: bool):
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://local") as local,
@@ -54,6 +54,50 @@ async def check(refresh: bool):
             f"Warm n=30, median {statistics.median(timings):.2f} ms, "
             f"p95 {sorted(timings)[28]:.2f} ms. Total upstream calls {attempts}"
         )
+        print(f"Lead {len(graph.lead_ids or [])}, excluded redirects {graph.excluded_redirects}")
+        print([n.title for n in graph.nodes])
+        if discovery:
+            for query in (
+                "citations",
+                "inline",
+                "cleanup",
+                "orphan",
+                "uncategorized",
+                "citations&scope=topic&q=İstanbul",
+                "citations&scope=category&q=Örümcekler",
+                "red&q=Ankara",
+            ):
+                # This is an opt-in evidence spot check. Space out distinct cold samples.
+                await asyncio.sleep(1)
+                url = "/api/discover?kind=" + query
+                result, ms = await timed(url)
+                feed = Discovery.model_validate_json(result.content)
+                print(
+                    query,
+                    f"{ms:.1f} ms",
+                    len(result.content),
+                    feed.fetched_at,
+                    "items",
+                    len(feed.items),
+                    "partial",
+                    feed.partial,
+                    "next",
+                    feed.next_offset,
+                )
+                print([(i.page.title, i.revision, i.target) for i in feed.items[:3]])
+                before = len(app.state.wiki.outbound.calls)
+                warm = []
+                for _ in range(30 if query == "citations" else 1):
+                    cached, elapsed = await timed(url)
+                    assert cached.content == result.content
+                    warm.append(elapsed)
+                if len(warm) == 30:
+                    print(
+                        f"Discovery warm n=30, median {statistics.median(warm):.2f} ms, "
+                        f"p95 {sorted(warm)[28]:.2f} ms"
+                    )
+                assert before == len(app.state.wiki.outbound.calls)
+            print("Total attempts", len(app.state.wiki.outbound.calls))
         if refresh:
             await asyncio.to_thread(
                 Path("frontend/public/data/istanbul.json").write_text,
@@ -67,8 +111,9 @@ async def check(refresh: bool):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--refresh-example", action="store_true", help="Replace the dated example")
+    parser.add_argument("--discovery", action="store_true", help="Also sample discovery feeds")
     options = parser.parse_args()
-    p95 = asyncio.run(check(options.refresh_example))
+    p95 = asyncio.run(check(options.refresh_example, options.discovery))
     assert p95 < 100, "Cached API p95 exceeded 100 ms"
     for suffix in ("js", "css"):
         assets = list(Path("dist/assets").glob(f"*.{suffix}"))

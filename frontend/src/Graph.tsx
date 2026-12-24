@@ -15,21 +15,21 @@ const slots = [
   [20, 55],
   [60, 75],
   [13, 19],
-  [42, 42],
+  [39, 39],
   [86, 35],
   [83, 78],
   [36, 7],
   [47, 88],
   [9, 69],
-  [60, 42],
+  [62, 40],
   [76, 8],
   [23, 86],
-  [91, 56],
+  [90, 53],
   [12, 41],
   [67, 94],
   [25, 16],
   [87, 14],
-  [46, 72],
+  [47, 76],
   [8, 92],
 ]
 
@@ -186,14 +186,22 @@ export function Graph({
                 Math.floor(Math.min(available, w * 0.19) / (compact ? 6 : 7.1)),
               )
               const label =
-                title.length > chars && !selected ? title.slice(0, chars - 1) + '…' : title
+                [...title].length > chars
+                  ? [...title]
+                      .slice(0, chars - 1)
+                      .join('')
+                      .trimEnd() + '…'
+                  : title
+              const visible = !compact || i < (w < 430 ? 7 : 12) || selected || view.k > 1.35
+              const name = visible && label !== title ? label + ' · ' + title : title
+              const above = nodes.length > 12 && (i === 8 || i === 14)
               return (
                 <g
                   key={id}
                   className={`dot-node ${kind}`}
                   transform={`translate(${point.x},${point.y})`}
                   role="button"
-                  aria-label={title + ', ' + t[kind]}
+                  aria-label={name + ', ' + t[kind]}
                   tabIndex={0}
                   opacity={!focus || active.has(id) ? 1 : 0.3}
                   onClick={() => onOpen(title)}
@@ -218,9 +226,20 @@ export function Graph({
                     opacity={selected ? 0.24 : 0.13}
                   />
                   <circle r={r} className="node-fill" />
-                  {(!compact || i < (w < 430 ? 7 : 12) || selected || view.k > 1.35) && (
+                  <path
+                    className="arrow"
+                    aria-hidden="true"
+                    transform={`rotate(${kind === 'mutual' ? 0 : kind === 'incoming' ? 135 : -45}) scale(${r / 14})`}
+                    d={
+                      kind === 'mutual'
+                        ? 'M-8 0H8 M-4 -4L-8 0L-4 4 M4 -4L8 0L4 4'
+                        : 'M-7 0H7 M1 -6L7 0L1 6'
+                    }
+                  />
+                  {visible && (
                     <text
-                      y={r + (compact ? 15 : 19)}
+                      y={above ? -r - 8 : r + (compact ? 15 : 19)}
+                      aria-hidden="true"
                       className={degree > maxDegree / 2 ? 'strong' : ''}
                     >
                       {label}
@@ -243,6 +262,11 @@ export function Graph({
           </g>
         </svg>
       </div>
+      {focus && (
+        <div className="focused-label floating" aria-hidden="true">
+          {nodes.find((n) => n.id === focus)?.title}
+        </div>
+      )}
       <div className="map-tools floating">
         {controls.map(({ label, Icon, run, disabled }) => (
           <Button
