@@ -129,18 +129,35 @@ class Coordinates(BaseModel):
     peer: Total
 
 
+class CategoryEvidence(Article):
+    members: int = Field(ge=5, le=NETWORK_MAX_ID)
+    total: int = Field(ge=5, le=NETWORK_MAX_ID)
+    item: str | None = Field(pattern=r"^Q[1-9][0-9]{0,18}$")
+
+
 class Landmark(Coordinates, Article):
     size: Total
+    evidence: list[CategoryEvidence] | None = Field(default=None, max_length=3)
+
+    @model_validator(mode="after")
+    def support(self) -> Self:
+        rows = self.evidence or []
+        if len({r.id for r in rows}) != len(rows) or any(
+            r.members > min(self.size, r.total) for r in rows
+        ):
+            raise ValueError("Inconsistent category counts")
+        return self
 
 
 class Landscape(BaseModel):
-    method: Literal[1]
+    method: Literal[1, 2]
     version: Digest
     digest: Digest
     zones: Total
     sectors: Total
     singles: Total
     groups: list[Landmark] = Field(max_length=64)
+    centers: list[tuple[Total, Total]] | None = Field(default=None, max_length=64)
     flows: list[tuple[Total, Total, Total]] = Field(max_length=96)
     places: dict[int, Coordinates] = Field(max_length=49)
 

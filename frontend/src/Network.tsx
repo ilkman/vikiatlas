@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import { Communities, World } from './World'
+import { Communities, Evidence, World } from './World'
 import { type Camera, type Landmark } from './landscape'
 import { worldCopy } from './worldCopy'
 import { ArrowRight, ChevronRight, Layers, Search, Waypoints } from 'lucide-react'
@@ -260,8 +260,10 @@ function Desk({
         (layout ? 'map' : matchMedia('(max-width: 620px)').matches ? 'list' : 'graph'))
   const [selected, select] = useState<Landmark>()
   const [preview, highlight] = useState<number>()
+  const [collapsed, collapse] = useState(false)
   const list = mode === 'list'
   const world = mode === 'map' && layout && (overview || article || (path && status === 'found'))
+  const context = layout && center && layout.groups[layout.places[center.id].zone]
   const seeking = view === 'search' && !!id
   const direction = params.get('direction') || 'all'
   const limit = Number(params.get('limit') || 24)
@@ -317,6 +319,9 @@ function Desk({
   const proof = (
     <details className="net-proof">
       <summary>{c.scope}</summary>
+      <p>
+        {c.source} · {fmt(meta.articles)} {t.articles} · {fmt(meta.links)} {c.links}
+      </p>
       <p>
         {c.caveat} {c.method}
       </p>
@@ -415,10 +420,23 @@ function Desk({
         </span>
         {!overview && <a href="#/network">↑ {c.overview}</a>}
       </div>
-      <div className="net-grid">
+      <div className={world ? 'net-grid mapped' + (collapsed ? ' wide' : '') : 'net-grid'}>
         <section className="net-card net-stage">
           <div className="net-tools">
-            <h2>{world && overview ? w.overview : heading}</h2>
+            <h2 className={world && overview ? 'whole' : undefined}>
+              {world && overview ? w.overview : heading}
+            </h2>
+            {world && (
+              <Button
+                className="panel-toggle"
+                size="sm"
+                aria-controls="net-detail"
+                aria-expanded={!collapsed}
+                onClick={() => collapse(!collapsed)}
+              >
+                {w.panel} {collapsed ? '‹' : '›'}
+              </Button>
+            )}
             {(overview || article) && (
               <div className="net-switch">
                 {layout && (
@@ -530,7 +548,10 @@ function Desk({
               {...{ t, lang, layout, center, path, memory, preview }}
               neighbors={items}
               focus={selected}
-              choose={select}
+              choose={(g) => {
+                select(g)
+                if (g) collapse(false)
+              }}
             />
           )}
           {world && !path ? null : (overview || article) && !list ? (
@@ -650,6 +671,15 @@ function Desk({
                     </a>
                   ))}
                   {data.more_categories && <p>{c.more}</p>}
+                </details>
+              )}
+              {context && (
+                <details>
+                  <summary>
+                    {w.community} #{context.zone + 1} · {w.evidence}
+                  </summary>
+                  <p>{w.note}</p>
+                  <Evidence g={context} lang={lang} version={version} />
                 </details>
               )}
               <p>

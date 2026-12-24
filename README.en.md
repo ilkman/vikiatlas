@@ -14,7 +14,7 @@ Find a Turkish Wikipedia article to improve, inspect the evidence behind the sug
 2. For more citations, unsourced claims, orphaned articles and style cleanup, try İstanbul as a **Topic** or Örümcekler as a **Category**. Open **Evidence**, check the retrieval time and compare the article revision with the current record. For red links, try Ankara as the referring article.
 3. In **Article atlas**, press **/** to search. Select an article and inspect link directions on the graph or in **List**. Filter to neighbors linked in the lead, save a title or share a link. Use the globe menu to switch the interface from Turkish to English.
 4. In **VikiRadar**, filter article changes, new articles or log entries. Select **Inspect** to check revision evidence. **Diff** opens the full comparison on Wikipedia. Show incoming records when you are ready.
-5. In **[Network](docs/NETWORK.md)**, explore a dated Turkish Wikipedia snapshot offline. Zoom into a community on the [optional map](docs/VISUALIZATION.md), search for an article or trace a directed path. Labels are example article titles from the link structure. They imply neither a topic nor quality. Check current evidence in Discovery or VikiRadar.
+5. In **[Network](docs/NETWORK.md)**, explore a dated Turkish Wikipedia snapshot offline. Zoom into a community on the [optional map](docs/VISUALIZATION.md), search for an article or trace a directed path. Labels are examples. A community can span many topics. With category evidence enabled, select one to compare overlapping category shares and open their Wikidata records. Template links can influence the groups. Check current evidence in Discovery or VikiRadar.
 
 ![Article atlas showing sampled links and article details for İstanbul](docs/screenshots/atlas.png)
 

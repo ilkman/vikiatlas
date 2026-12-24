@@ -4,6 +4,11 @@ Changes are grouped by user impact. The application version in the source tree i
 
 ## Unreleased
 
+### Changed
+
+- The [snapshot map](docs/VISUALIZATION.md) gives more space to the canvas, uses group-local example titles and provides optional [category evidence](docs/NETWORK.md#optional-map) with group shares and Wikidata links. Directed pairs, paths and original structural assignments are unchanged on the measured generation. Older layouts remain readable.
+- A separate [CI job](.github/workflows/ci.yml) installs the offline pins and fails if the builder test is missing or skipped. The [measured build](docs/TOOLFORGE.md#snapshot-gate) exceeds the documented default job memory.
+
 ### Added
 
 - An optional [multiscale map](docs/VISUALIZATION.md) for verified local snapshots. Build stable positions offline, explore communities and regions, fly to articles, adjust link layers and follow directed paths. The original anchor index works without the layout packages.

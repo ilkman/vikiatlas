@@ -363,16 +363,16 @@ a {
 }
 .world {
   position: relative;
-  height: clamp(400px, calc(100dvh - 350px), 940px);
+  height: clamp(405px, calc(100dvh - 258px), 1200px);
   overflow: hidden;
   background-color: #f7faff;
-  background-image: radial-gradient(#bed0e6 0.6px, transparent 0.8px);
-  background-size: 22px 22px;
+  background-image: radial-gradient(#d2dfef 0.6px, transparent 0.8px);
+  background-size: 28px 28px;
   border-block: 1px solid var(--line);
 }
 .dark .world {
-  background-color: #0a1528;
-  background-image: radial-gradient(#2c405b 0.6px, transparent 0.8px);
+  background-color: #091528;
+  background-image: radial-gradient(#23344c 0.6px, transparent 0.8px);
 }
 .world:fullscreen {
   height: 100%;
@@ -433,6 +433,7 @@ a {
   left: 12px;
   font-size: 12px;
   padding: 6px 10px;
+  max-width: calc(100% - 150px);
   pointer-events: none;
 }
 .world-scale b {
@@ -514,14 +515,14 @@ a {
   height: clamp(340px, calc(100dvh - 465px), 820px);
 }
 .net-stage:has(.net-skip) .world {
-  height: clamp(345px, calc(100dvh - 398px), 910px);
+  height: clamp(365px, calc(100dvh - 300px), 1120px);
 }
 .flow-list {
   max-height: 200px;
   overflow: auto;
 }
 .communities {
-  padding: 18px 14px 8px;
+  padding: 10px 6px 6px;
 }
 .communities h2 {
   display: flex;
@@ -545,7 +546,7 @@ a {
 }
 .communities > div {
   overflow: auto;
-  max-height: clamp(310px, calc(100dvh - 385px), 850px);
+  max-height: clamp(280px, calc(100dvh - 316px), 1080px);
 }
 .communities button {
   display: grid;
@@ -554,9 +555,9 @@ a {
   width: 100%;
   gap: 7px;
   text-align: left;
-  padding: 11px 6px;
+  padding: 10px 6px;
   font-size: 12px;
-  border-top: 1px solid var(--line);
+  border-radius: 6px;
   outline-offset: -3px;
 }
 .communities button i {
@@ -609,9 +610,11 @@ a {
   .net-switch button {
     padding-inline: 8px;
   }
-  .world,
+  .world {
+    height: clamp(340px, calc(100dvh - 352px), 630px);
+  }
   .net-stage:has(.net-path, .net-skip) .world {
-    height: clamp(340px, 46dvh, 520px);
+    height: clamp(320px, calc(100dvh - 418px), 560px);
   }
   .world-camera {
     top: 8px;
@@ -639,6 +642,11 @@ a {
     top: 8px;
     left: 8px;
     padding: 0 6px;
+  }
+  .world-scale {
+    max-width: calc(100% - 110px);
+    left: 8px;
+    padding: 5px 7px;
   }
   .mini {
     width: 78px;
@@ -711,7 +719,7 @@ a {
     margin-left: auto;
   }
   .net-stage:has(.net-path) .world {
-    height: clamp(345px, calc(100dvh - 440px), 820px);
+    height: clamp(345px, calc(100dvh - 356px), 1080px);
   }
 }
 .world-foot button + button {
@@ -732,5 +740,230 @@ a {
   }
   .world-foot button {
     padding-inline: 6px;
+  }
+}
+
+/* Give the spatial view one toolbar and a quieter, optional inspector. */
+.network .desk:has(.mapped) {
+  display: grid;
+  width: min(98%, 1960px);
+  padding-block: 9px;
+  grid-template-columns: auto minmax(0, 1fr) min(32vw, 460px);
+  align-items: center;
+  gap: 9px 16px;
+}
+.desk:has(.mapped) .net-head {
+  display: contents;
+}
+.desk:has(.mapped) .net-head form {
+  grid-area: 1 / 3;
+  width: 100%;
+  box-shadow: none;
+  padding-block: 4px;
+}
+.desk:has(.mapped) .net-strip {
+  margin: 0;
+  grid-area: 1 / 2;
+  gap: 8px;
+  font-size: 12px;
+}
+.desk:has(.mapped) .net-head h1 {
+  font-size: 23px;
+}
+.desk:has(.mapped) .net-head .net-origin {
+  display: none;
+}
+.mapped {
+  grid-column: 1/-1;
+  gap: 10px;
+}
+.mapped .net-tools {
+  padding: 6px 12px;
+}
+.mapped .net-card {
+  box-shadow: none;
+  border-radius: 10px;
+}
+.mapped .net-detail {
+  padding: 14px;
+}
+.mapped .net-path {
+  padding-bottom: 10px;
+}
+.mapped .net-path > div {
+  margin-top: 8px;
+}
+.mapped .net-path > div a {
+  padding: 5px 8px;
+}
+.mapped .communities {
+  background: transparent;
+  border-color: transparent;
+}
+.communities h2 {
+  font-size: 18px;
+}
+.communities h2 span {
+  padding: 0;
+  background: none;
+}
+.communities small {
+  margin-bottom: 4px;
+  color: var(--subtle);
+}
+.communities button span {
+  color: var(--subtle);
+}
+.communities:has(.map-evidence) > div {
+  max-height: clamp(240px, calc(100dvh - 564px), 800px);
+}
+.map-evidence {
+  margin-top: 10px;
+  padding: 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.map-evidence h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.map-evidence > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding-block: 4px;
+}
+.map-evidence > div > span:last-child {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.map-evidence p {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.panel-toggle {
+  display: none;
+}
+@media (min-width: 981px) {
+  .mapped {
+    grid-template-columns: minmax(0, 1fr) clamp(254px, 20vw, 330px);
+  }
+  .mapped.wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wide aside,
+  .wide .evidence-jump,
+  .wide .net-skip {
+    display: none;
+  }
+  .mapped .net-switch {
+    margin-left: auto;
+  }
+  .panel-toggle {
+    display: inline-flex;
+    order: 2;
+    color: var(--accent);
+  }
+  .mapped .net-tools h2 {
+    margin-right: auto;
+  }
+}
+@media (max-width: 980px) {
+  .network .desk:has(.mapped) {
+    width: calc(100% - 16px);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+  .desk:has(.mapped) .net-head form {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .desk:has(.mapped) .net-strip {
+    justify-content: flex-end;
+  }
+  .desk:has(.mapped) .net-strip strong {
+    padding: 3px 4px;
+  }
+  .mapped .communities {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 700px) {
+  .desk:has(.mapped) .net-strip span {
+    display: none;
+  }
+  .desk:has(.mapped) .net-head h1 {
+    font-size: 19px;
+  }
+  .mapped .net-tools {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+  .mapped .net-tools h2 {
+    font-size: 15px;
+  }
+  .mapped .net-options {
+    padding: 0 8px 6px;
+    gap: 3px;
+  }
+  .mapped .net-options button {
+    font-size: 12px;
+  }
+  .mapped .net-skip {
+    margin: 0 10px 5px;
+    font-size: 12px;
+  }
+  .mapped .net-switch button {
+    padding-inline: 6px;
+  }
+  .mapped .net-switch {
+    margin-left: auto;
+  }
+  .mapped .net-path {
+    padding: 0 10px 6px;
+  }
+  .mapped .net-detail {
+    padding: 10px;
+  }
+}
+@media (max-width: 390px) {
+  .mapped .whole {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .mapped .net-switch {
+    margin-inline: auto;
+  }
+}
+
+.evidence-jump {
+  display: block;
+  width: 100%;
+  color: var(--accent);
+  font-size: 13px;
+  padding: 7px;
+  background: var(--tint);
+}
+.mapped .map-evidence p + div {
+  margin-top: 5px;
+}
+.map-evidence a[target] {
+  white-space: nowrap;
+}
+.map-evidence {
+  outline-offset: -3px;
+}
+@media (min-width: 981px) {
+  .evidence-jump:not(:focus-visible) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
   }
 }

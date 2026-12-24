@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { home, limitCamera, projection, validLayout, type Layout } from './landscape'
+import { flight, home, limitCamera, projection, validLayout, type Layout } from './landscape'
 import { selectVisible, type Scene } from './drawWorld'
 const marker = {
   id: 1,
@@ -43,6 +43,33 @@ const model: Scene = {
   dark: false,
 }
 describe('snapshot map', () => {
+  it('keeps zoom anchors stable and pulls back when crossing distant regions', () => {
+    const end = { x: 825000, y: 550000, k: 2 }
+    for (const p of [0, 0.2, 0.5, 0.8, 1]) {
+      const { world, screen } = projection(flight(home, end, p), 390, 490)
+      const spot = screen({ x: 900000, y: 600000 })
+      expect(spot.x).toBeCloseTo(234)
+      expect(spot.y).toBeCloseTo(283.48)
+      expect(world(spot.x, spot.y)).toEqual({ x: 900000, y: 600000 })
+    }
+    const halfway = flight({ ...home, x: 200000, k: 14 }, { ...home, x: 1300000, k: 14 }, 0.5)
+    expect(halfway.k).toBeLessThan(2)
+    expect(halfway.x).toBe(home.x)
+  })
+  it('validates versioned category counts, identifiers and camera centers', () => {
+    const row = { id: 5, title: 'İller', members: 5, total: 8, item: 'Q123' }
+    const check = (r: typeof row) =>
+      validLayout(
+        { ...layout, method: 2, groups: [{ ...marker, size: 6, evidence: [r] }] },
+        version,
+        [],
+      )
+    expect(check(row)).toBe(true)
+    expect(check({ ...row, item: 'Q12?x' })).toBe(false)
+    expect(check({ ...row, total: 4 })).toBe(false)
+    expect(check({ ...row, members: 7 })).toBe(false)
+    expect(validLayout({ ...layout, centers: [[1, 1000000]] }, version, [])).toBe(false)
+  })
   it('keeps projected locations stable across resizes and clamps tiles', () => {
     for (const [w, h] of [
       [320, 800],

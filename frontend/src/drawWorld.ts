@@ -135,14 +135,22 @@ export function drawWorld(
   const include = (p: Point) => layer !== 'low' || p.incoming <= 1
   const byId = new Map(tile.points.map((p) => [p.id, p]))
   const independent = !center && !path
-  if (zoom < 3 && layer !== 'low' && !s.isolate) {
+  // Blend a soft footprint from the same sampled positions, never an inferred boundary.
+  if (independent && zoom < 6 && layer !== 'low') {
+    const radius = compact ? 6 : 12
+    for (const p of visible) {
+      if (zone != null && p.zone !== zone) continue
+      circle(screen(p), radius, tone(p.zone), (dark ? 0.045 : 0.034) * Math.min(1, 6 - zoom))
+    }
+  }
+  if (zoom < 2.4 && layer !== 'low' && !s.isolate) {
     for (const g of groups.slice(0, 24)) {
       const p = screen(g),
         r = (14 + Math.sqrt(g.size) * 0.23) * zoom
       const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
       gradient.addColorStop(0, tone(g.zone))
       gradient.addColorStop(1, tone(g.zone) + '00')
-      ctx.globalAlpha = dark ? 0.19 : 0.14
+      ctx.globalAlpha = (dark ? 0.17 : 0.11) * Math.min(1, (2.4 - zoom) * 2)
       ctx.fillStyle = gradient
       ctx.fillRect(p.x - r, p.y - r, 2 * r, 2 * r)
     }
@@ -154,20 +162,25 @@ export function drawWorld(
           screen(groups[b]),
           0.19,
           tone(a),
-          0.6 + Math.sqrt(n / layout.flows[0][0]) * 2,
-          active ? 0.85 : zone != null ? 0.04 : 0.28,
+          0.7 + Math.sqrt(n / layout.flows[0][0]) * 1.65,
+          (active ? 0.85 : zone != null ? 0.06 : 0.46) * Math.min(1, (2.4 - zoom) * 2),
           true,
         )
       }
   }
+  // Limit background spokes to repeated utility targets, leaving selected links intact.
+  const spokes = new Map<number, number>()
   let lines = 0
   for (const p of visible) {
     const a = screen(p)
     const target = byId.get(p.peer)
-    if (edges && target && include(target) && lines < edges * 15) {
+    if (edges && target && include(target) && lines < edges * (zoom < 2.4 ? 6 : 15)) {
       const b = screen(target)
-      if (Math.hypot(a.x - b.x, a.y - b.y) < w * 0.5) {
+      if (inside(b) && Math.hypot(a.x - b.x, a.y - b.y) < w * (zoom < 2.4 ? 0.17 : 0.36)) {
         const active = p.id === highlight?.id || p.peer === highlight?.id
+        const count = spokes.get(p.peer) ?? 0
+        if (!active && count >= Math.ceil(edges / 3)) continue
+        spokes.set(p.peer, count + 1)
         curve(
           a,
           b,
@@ -194,17 +207,18 @@ export function drawWorld(
     const emphasize = zone == null || p.zone === zone
     const radius =
       (compact ? 0.68 : 1) *
-      ((zoom >= 6 ? 1.55 : 0.95) + Math.log2(1 + value(p)) * (zoom >= 6 ? 0.24 : 0.128))
-    circle(a, radius, tone(p.zone), emphasize ? (independent ? 0.82 : 0.48) : 0.2)
+      ((zoom >= 6 ? 1.55 : 1.12) + Math.log2(1 + value(p)) * (zoom >= 6 ? 0.21 : 0.1))
+    circle(a, radius, tone(p.zone), emphasize ? (independent ? 0.86 : 0.45) : 0.19)
     hits.push({ ...p, ...a })
   }
   const taken = new Set<number>()
   function label(p: Hit, priority = false, caption = '', color = tone(p.zone)) {
     if (!inside(p) || taken.has(p.id)) return
     const big = priority || p.size != null
-    const size = priority ? 15 : big && !compact ? 14 : 12
+    const major = !!p.size && p.size >= 30000
+    const size = priority ? 16 : !p.size || compact ? 12 : major ? 17 : p.size >= 10000 ? 15 : 13
     ctx.font = (big ? 720 : 570) + ' ' + size + 'px Inter, sans-serif'
-    const max = Math.min(w - 32, priority ? 230 : compact ? 105 : 158)
+    const max = Math.min(w - 32, priority ? 230 : compact ? 155 : major ? 222 : 213)
     let text = p.title
     if (ctx.measureText(text).width > max) {
       const parts = Array.from(text)
@@ -212,14 +226,18 @@ export function drawWorld(
       text = parts.join('') + '…'
     }
     const tw = Math.max(ctx.measureText(text).width, caption.length * 7) + 12,
-      th = caption ? 38 : 22
+      th = caption ? size + 22 : size + 10
     const candidates = [
-      [p.x - tw / 2, p.y + 9],
+      [p.x - tw / 2, p.y + 12],
       [p.x - tw / 2, p.y - 10 - th],
       [p.x + 10, p.y - th / 2],
       [p.x - 10 - tw, p.y - th / 2],
+      [p.x + 10, p.y + 10],
+      [p.x - tw - 10, p.y - th - 10],
+      [p.x + 10, p.y - th - 10],
+      [p.x - tw - 10, p.y + 10],
     ]
-    if (path) candidates.reverse()
+    if (path) candidates.unshift(...candidates.splice(2, 2))
     for (const [x, y] of candidates) {
       if (
         x < 4 ||
@@ -236,23 +254,36 @@ export function drawWorld(
       pending.push(() => {
         ctx.font = font
         ctx.globalAlpha = 1
-        ctx.fillStyle = priority ? ink : paper
-        ctx.beginPath()
-        ctx.roundRect(x, y, tw, th, 5)
-        ctx.fill()
-        if (big) {
+        ctx.save()
+        const badge = priority || (zoom < 2.4 && s.preview === p.zone) || highlight?.id === p.id
+        if (badge) {
+          ctx.fillStyle = priority ? ink : paper
+          ctx.beginPath()
+          ctx.roundRect(x, y, tw, th, 6)
+          ctx.fill()
           ctx.strokeStyle = color
-          ctx.lineWidth = 1
+          ctx.lineWidth = 1.5
           ctx.stroke()
         }
         ctx.fillStyle = priority ? paper : ink
         ctx.textBaseline = 'middle'
         ctx.textAlign = 'center'
-        ctx.fillText(text, x + tw / 2, y + 12)
+        ctx.lineJoin = 'round'
+        const line = (value: string, baseline: number) => {
+          if (!badge) {
+            ctx.lineWidth = 5
+            ctx.strokeStyle = paper
+            ctx.strokeText(value, x + tw / 2, baseline)
+          }
+          ctx.fillText(value, x + tw / 2, baseline)
+        }
+        line(text, y + size / 2 + 5)
         if (caption) {
           ctx.font = '600 11px Inter, sans-serif'
-          ctx.fillText(caption, x + tw / 2, y + 27)
+          if (!priority) ctx.fillStyle = dark ? '#b7cde9' : '#405578'
+          line(caption, y + th - 8)
         }
+        ctx.restore()
       })
       taken.add(p.id)
       break
@@ -279,18 +310,19 @@ export function drawWorld(
         incoming ? a : b,
         0.08,
         path ? ink : incoming ? '#d88522' : p.kind === 'mutual' ? '#327aff' : '#0aaf94',
-        path ? 2.6 : 1.6,
-        path || p.id === highlight?.id ? 1 : 0.8,
+        path ? 2.6 : inside(b) ? 1.8 : 1.25,
+        path || p.id === highlight?.id ? 1 : inside(b) ? 0.9 : 0.44,
         true,
       )
       if (!path && p.kind === 'mutual') {
         ctx.setLineDash(p.inVia ? [5, 4] : [])
-        curve(b, a, 0.08, '#327aff', 1.3, 0.75, true)
+        curve(b, a, 0.08, '#327aff', 1.3, inside(b) ? 0.83 : 0.44, true)
       }
       ctx.setLineDash([])
     })
     pin(start, 8)
     label(start, true, path ? '1' : '')
+    boxes.push({ x: start.x - 7, y: start.y - 7, w: 14, h: 14, hit: start })
     neighbors.forEach((p, i) => {
       if (p.id !== center.id) {
         const b = mark(p)
@@ -300,10 +332,18 @@ export function drawWorld(
     })
   }
   if (highlight) pin(highlight, 6)
-  for (const g of landmarks) {
-    const p = { ...g, ...screen(g) }
-    if (taken.size < s.labels * (compact ? 0.3 : w < 780 ? 0.63 : 1) || s.preview === p.zone) {
-      pin(p, compact ? 4 : 6)
+  // Reserve the largest marker centers before fitting captions around them.
+  const markers = landmarks.map((g) => ({ ...g, ...screen(g) }))
+  for (const g of markers.slice(0, Math.floor(s.labels * (compact ? 0.34 : 1)))) {
+    boxes.push({ x: g.x - 4, y: g.y - 4, w: 8, h: 8, hit: g })
+  }
+  for (const g of markers) {
+    const p = g
+    if (
+      taken.size < s.labels * (compact ? 0.34 : w < 780 ? 0.7 : 1) ||
+      (zoom < 2.4 && s.preview === p.zone)
+    ) {
+      pin(p, compact ? 4 : g.size >= 30000 ? 7 : 5)
       label(
         p,
         false,

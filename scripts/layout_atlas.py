@@ -13,6 +13,8 @@ from pathlib import Path
 import igraph as ig
 import numpy as np
 
+from .map_evidence import eligible_categories, profiles
+
 SEED = 42
 SCHEMA = """
 CREATE TABLE place(pid INTEGER PRIMARY KEY,x INTEGER,y INTEGER,zone INTEGER,
@@ -48,7 +50,7 @@ def pack(sizes, aspect):
     return result
 
 
-def positions(zone, sector, incoming):
+def positions(zone, sector, prominence):
     """Two levels of packing. Keep prominent pages near the middle of each region."""
     rng = np.random.default_rng(SEED)
     sizes = np.bincount(zone)
@@ -58,7 +60,7 @@ def positions(zone, sector, incoming):
     masses = np.bincount(buckets)
     disks = pack(masses, 1.5)
     xy = np.empty((len(zone), 2))
-    order = np.lexsort((np.arange(len(zone)), -incoming, sector, buckets))
+    order = np.lexsort((np.arange(len(zone)), -prominence, sector, buckets))
     for (x, y, radius), group in zip(disks, np.split(order, masses.cumsum()[:-1]), strict=True):
         _, starts, counts = np.unique(sector[group], return_index=True, return_counts=True)
         ranking = np.argsort(-counts, kind="stable")
@@ -73,14 +75,14 @@ def positions(zone, sector, incoming):
             # Keep the representative central but spread the other degree ranks.
             rng.shuffle(pages[1:])
             a = np.arange(n) * 2.39996323 + rng.uniform(0, 6.28, n)
-            rho = (np.arange(n) / n) ** 0.62
+            rho = (np.arange(n) / n) ** 0.54
             # A modest angular distortion breaks regular rings without moving labels at runtime.
-            rho *= 0.99 + 0.21 * np.cos(3 * a + u * 9 + rho * 4)
+            rho *= 0.96 + 0.14 * np.cos(3 * a + u * 9 + rho * 4)
             offsets = np.column_stack([np.cos(a) * rho, np.sin(a) * rho])
             xy[pages] = [x, y] + radius * ([u, v] + offsets * r)
     # Two smooth shears soften circular packing boundaries. Distances are schematic.
-    xy[:, 0] += 0.24 * np.sin(3 * xy[:, 1])
-    xy[:, 1] += 0.16 * np.sin(4 * xy[:, 0])
+    xy[:, 0] += 0.12 * np.sin(3 * xy[:, 1])
+    xy[:, 1] += 0.08 * np.sin(4 * xy[:, 0])
     xy -= xy.min(axis=0)
     return np.rint(
         (0.035 + 0.93 * xy / np.maximum(xy.max(axis=0), 0.001)) * [WIDTH, HEIGHT]
@@ -100,6 +102,18 @@ def detect(edges, n, resolution):
 def rank(values):
     order = np.argsort(-np.bincount(values), kind="stable")
     return np.argsort(order)[values]
+
+
+def prominence(edges, groups):
+    """Harmonic mean of internal in/out degrees. No reverse link is implied."""
+    incoming = np.zeros(len(groups), dtype=np.int64)
+    outgoing = np.zeros_like(incoming)
+    for i in range(0, len(edges), 1000000):
+        s, t = edges[i : i + 1000000].T
+        local = groups[s] == groups[t]
+        incoming += np.bincount(t[local], minlength=len(groups))
+        outgoing += np.bincount(s[local], minlength=len(groups))
+    return 2 * incoming * outgoing / np.maximum(1, incoming + outgoing)
 
 
 def structure(edges, zone, incoming):
@@ -127,7 +141,7 @@ def structure(edges, zone, incoming):
 def index(db, ids, xy, incoming):
     # Interleave a stable spatial sample with high in-degree landmarks.
     rng = np.random.default_rng(SEED)
-    score = np.where(rng.random(len(ids)) < 0.0015, 1e9 + rng.random(len(ids)), incoming)
+    score = np.where(rng.random(len(ids)) < 0.0036, 1e9 + rng.random(len(ids)), incoming)
     for z in range(7):
         x, y = (xy * (1 << z) // [WIDTH, HEIGHT]).T
         tile = x * (1 << z) + y
@@ -139,11 +153,12 @@ def index(db, ids, xy, incoming):
         db.executemany("INSERT INTO tile VALUES(?,?,?,?,?)", ((z, *row) for row in rows.tolist()))
 
 
-def build(db):
+def build(db, evidence=None):
     started = time.monotonic()
     meta = json.loads(db.execute("SELECT content FROM metadata").fetchone()[0])
     if meta["project"] != "trwiki" or meta["method"] != 1 or not meta["links"]:
         raise ValueError("Requires a linked trwiki v1 snapshot")
+    categories = eligible_categories(db, evidence, meta) if evidence else None
     ids, incoming = np.array(db.execute("SELECT id,incoming FROM article ORDER BY id").fetchall()).T
     if len(ids) != meta["articles"] or ids[-1] > 20000000:
         raise ValueError("Inconsistent article table")
@@ -162,8 +177,11 @@ def build(db):
     _, intersection = np.unique(zone * (fine.max() + 1) + fine, return_inverse=True)
     sector = rank(intersection)
     print("Partitioned", round(time.monotonic() - started, 2), flush=True)
-    xy = positions(zone, sector, incoming)
+    broad = prominence(edges, zone)
+    regional = prominence(edges, sector)
+    xy = positions(zone, sector, regional)
     external, peer, flows = structure(edges, zone, incoming)
+    del edges
     rows = np.column_stack((ids, xy, zone, sector, external, np.append(ids, 0)[peer])).astype("<i8")
     digest = hashlib.sha256(rows.tobytes()).hexdigest()
     print("Positioned", round(time.monotonic() - started, 2), digest, flush=True)
@@ -171,23 +189,28 @@ def build(db):
     db.executemany("INSERT INTO place VALUES(?,?,?,?,?,?,?)", rows.tolist())
     index(db, ids, xy, incoming)
 
-    def landmarks(groups, limit):
+    def landmarks(groups, score, limit):
         sizes = np.bincount(groups)
-        order = np.lexsort((ids, -incoming, groups))
+        order = np.lexsort((ids, -incoming, -score, groups))
         samples = order[np.r_[0, sizes.cumsum()[:-1]][:limit]]
         return [[int(ids[j]), int(sizes[groups[j]])] for j in samples]
 
+    sizes = np.bincount(zone)
+    centers = np.column_stack([np.rint(np.bincount(zone, weights=axis) / sizes) for axis in xy.T])
     data = dict(
-        method=1,
+        method=2,
         version=meta["version"],
         digest=digest,
         zones=int(zone.max() + 1),
         singles=int(sum(np.bincount(zone) == 1)),
         sectors=int(sector.max() + 1),
-        groups=landmarks(zone, 64),
-        regions=landmarks(sector, 256),
+        groups=landmarks(zone, broad, 64),
+        centers=centers[:64].astype(int).tolist(),
+        regions=landmarks(sector, regional, 256),
         flows=flows,
     )
+    if categories is not None:
+        data["evidence"] = profiles(db, lookup, zone, categories)
     db.execute("INSERT INTO landscape VALUES(?)", (json.dumps(data),))
     db.commit()
     if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
@@ -202,7 +225,7 @@ def build(db):
     )
 
 
-def publish(source: Path, output: Path):
+def publish(source: Path, output: Path, evidence: Path | None = None):
     root = Path(__file__).resolve().parents[1]
     if output.suffix != ".sqlite" or any(
         p.resolve().is_relative_to(root / base)
@@ -218,7 +241,7 @@ def publish(source: Path, output: Path):
         with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as src:
             src.backup(db)
         db.execute("PRAGMA trusted_schema=OFF")
-        build(db)
+        build(db, evidence)
     if os.name == "nt":
         work.rename(output)
     else:
@@ -230,5 +253,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--evidence", type=Path, help="Matching page and page_props dump directory")
     args = parser.parse_args()
-    publish(args.snapshot, args.output)
+    publish(args.snapshot, args.output, args.evidence)

@@ -237,6 +237,63 @@ test('structural map, keyboard zoom, title suggestions, layers and text access',
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
 })
 
+test('community evidence separates group shares and category totals on a phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const group = {
+    x: 350000,
+    y: 600000,
+    id: 1,
+    title: 'İstanbul',
+    size: 100,
+    zone: 0,
+    sector: 0,
+    external: 0,
+    peer: 0,
+    evidence: [{ id: 14, title: '<i>İller</i>', members: 5, total: 9, item: 'Q123' }],
+  }
+  const layout = {
+    method: 2,
+    version: meta.version,
+    digest: 'd'.repeat(64),
+    zones: 2,
+    sectors: 2,
+    singles: 0,
+    groups: [group],
+    centers: [[750000, 500000]],
+    flows: [],
+    places: {},
+  }
+  await page.route('**/api/network**', (route) =>
+    route.fulfill({
+      json: route.request().url().includes('/tiles')
+        ? { version: meta.version, digest: layout.digest, points: [], regions: [] }
+        : { meta: { ...meta, articles: 1000 }, layout },
+    }),
+  )
+  await page.goto('/#/network')
+  await page.locator('.communities button').press('Enter')
+  await expect(page.locator('.world-scale')).toContainText('5.5×')
+  await page.locator('.evidence-jump').press('Enter')
+  const panel = page.locator('.map-evidence')
+  await expect(panel).toBeFocused()
+  await expect(panel).toContainText('5 / 100')
+  await expect(panel).toContainText('Tüm ağ · 9')
+  await expect(panel).toContainText('%10')
+  await expect(panel.locator('i')).toHaveCount(0)
+  await expect(panel.locator('a[lang=tr]').last()).toHaveAttribute(
+    'href',
+    /view=category&id=14&version=a{64}/,
+  )
+  await expect(panel.locator('a[target]')).toHaveAttribute(
+    'href',
+    'https://www.wikidata.org/wiki/Q123',
+  )
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
+})
+
 test('map rendering failure retains anchor navigation', async ({ page }) => {
   await page.route('**/api/network**', (route) => {
     if (route.request().url().includes('/tiles'))

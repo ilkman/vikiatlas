@@ -22,17 +22,20 @@ python -m scripts.benchmark_atlas tmp/verified.sqlite
 
 ## Optional map
 
-**Harita** · Doğrulanan dizinden ayrı bir kopya oluşturun. Aşağıdaki işlemler yüksek bellek gerektirir. Sunucuyu yeni dosyayla başlatın. Haritada önce bir topluluk seçin, ardından bir bölgeye yakınlaşın. Etiketler örnek madde başlıklarıdır. Haritadaki noktalar örneklemdir. Bir başlığı bulmak için üstteki arama alanını kullanın.
+**Harita** · Doğrulanan dizinden ayrı bir kopya oluşturun. Aşağıdaki işlemler yüksek bellek gerektirir. Sunucuyu yeni dosyayla başlatın. Haritada önce bir topluluk seçin, ardından bir bölgeye yakınlaşın. Etiketler örnek madde başlıklarıdır. Haritadaki noktalar örneklemdir. İsteğe bağlı kategori özeti için `--extra` ile içe aktarın, sonra aşağıdaki komuta `--evidence tmp/bulk` ekleyin. Kategoriler örtüşebilir ve örnek maddeyi içermeyebilir. Q kimliği kategoriye aittir. Bir başlığı bulmak için üstteki arama alanını kullanın.
 
-After the audit, run this once on a high-memory workstation. Keep room for another full copy, temporary files and the original. The builder holds the entire edge array and a native graph in memory. The [measured build](VISUALIZATION.md) used a machine with 64 GB installed. Peak memory and the minimum requirement are unknown. Skip this step on constrained machines. The web server needs none of these additional packages.
+After the audit, run this once on a high-memory workstation. Keep room for another full copy, temporary files and the original. The builder holds the entire edge array and a native graph in memory. The [measured build](VISUALIZATION.md) reached 10.52 GiB resident and 11.78 GiB private commit. Allow headroom above both. These observations establish no portable minimum. Skip this step on constrained machines. The web server needs none of these additional packages.
 
 ~~~sh
 python -m pip install -r requirements-layout.txt
 python -m scripts.layout_atlas tmp/verified.sqlite tmp/landscape.sqlite
 ~~~
 
+For optional [category evidence](VISUALIZATION.md#category-evidence), append `--evidence tmp/bulk` to the builder command above. This requires an `--extra` import and its exact compressed `page` and `page_props` inputs. Use only a trusted, private dump directory. No template table or online service is needed. The map also works without the flag. Existing layouts require rebuilding to get the new sampling and evidence.
+
 Set `VIKIATLAS_SNAPSHOT` to `tmp/landscape.sqlite` as in step 4 and restart. Use a fresh private output path each time. The builder copies the original read-only, checks the new index and publishes it using the same sibling file convention as the import. If interrupted, follow the building file recovery instructions below. To revert, select the original verified index and restart. Include all copies in any removal or suppression response.
 
+- Select a community to see its category shares when available. They may overlap or exclude the example article. A category link opens the entire category in this snapshot. Q IDs open the category’s Wikidata record. Use **Details** to widen the desktop map or restore its inspector. On phones use the category shortcut below the selected map.
 - Choose a community example or use **Visible articles** to browse the current sample and landmarks. Zoom to reveal regions and then article titles. Drag to pan, use the minimap or focus either surface and press the arrow keys. Use + and − to zoom and Home to reset. Reduced motion skips camera flights.
 - Type a title in the top search box. Press Down and Enter to move to a suggestion or submit for results. Article and path points load independently of the background sample. **Fit neighbors** brings the current page into view. **Neighbors** and **List** offer compact and text views. **Anchors** and **Anchor list** retain the original overview.
 - Change the background measure or adjust labels and lines in **Display**. Incoming and outgoing counts use the whole index. External counts include outgoing links to other detected communities. Low incoming counts filter the sample. Use the anchor lists for the separate paginated low-degree query. See [sampling and interpretation](VISUALIZATION.md).

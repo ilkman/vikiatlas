@@ -69,7 +69,7 @@ def network(query: Annotated[atlas.MapQuery, Query()]):
     return snapshot.read(os.getenv("VIKIATLAS_SNAPSHOT"), query)
 
 
-@app.get("/api/network/tiles", response_model=atlas.TileResult)
+@app.get("/api/network/tiles", response_model=atlas.TileResult, response_model_exclude_unset=True)
 def tiles(query: Annotated[atlas.TileQuery, Query()]):
     return snapshot.read(os.getenv("VIKIATLAS_SNAPSHOT"), query)
 

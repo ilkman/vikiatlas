@@ -201,15 +201,15 @@ def landscape(db, version):
     ).fetchone():
         return None
     data = json.loads(db.execute("SELECT content FROM landscape").fetchone()[0])
-    if data["method"] != 1 or data["version"] != version:
+    if data["method"] not in (1, 2) or data["version"] != version:
         raise Problem(409, "replaced")
     return data
 
 
-def landmarks(db, pairs, limit):
+def landmarks(db, pairs, limit, evidence=None):
     if len(pairs) > limit:
         raise ValueError
-    return [
+    result = [
         dict(
             db.execute(
                 """SELECT p.*,a.id,a.title FROM place p JOIN article a ON a.id=p.pid
@@ -220,6 +220,21 @@ def landmarks(db, pairs, limit):
         )
         for pid, size in pairs
     ]
+    if evidence is not None:
+        for index, (group, rows) in enumerate(zip(result, evidence, strict=True)):
+            if group["zone"] != index or len(rows) > 3:
+                raise ValueError
+            group["evidence"] = [
+                dict(
+                    id=cid,
+                    title=db.execute("SELECT title FROM category WHERE id=?", (cid,)).fetchone()[0],
+                    members=members,
+                    total=total,
+                    item=item,
+                )
+                for cid, members, total, item in rows
+            ]
+    return result
 
 
 def viewport(db, req):
@@ -275,7 +290,9 @@ def read(location: str | None, req: atlas.MapQuery | atlas.TileQuery):
                         )
                         for p in pages
                     }
-                    layout["groups"] = landmarks(db, layout["groups"], 64)
+                    layout["groups"] = landmarks(
+                        db, layout["groups"], 64, layout.pop("evidence", None)
+                    )
                     result["layout"] = layout
             return atlas.NetworkResult.model_validate(result)
     except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, IndexError) as exc:

@@ -12,6 +12,7 @@ import { Button } from './ui/button'
 import { link, type Page } from './networkData'
 import {
   fetchTile,
+  flight,
   home,
   projection,
   limitCamera,
@@ -64,8 +65,8 @@ export function World({
     (path ? 'path-' + neighbors.map((p) => p.id).join('-') : (center?.id ?? 'overview'))
   const [camera, move] = useState(memory.current[address] ?? memory.current.last ?? home)
   const [size, resize] = useState({ w: 1, h: 1 })
-  const [labels, setLabels] = useState(12),
-    [edges, setEdges] = useState(48)
+  const [labels, setLabels] = useState(15),
+    [edges, setEdges] = useState(32)
   const [layer, setLayer] = useState<Layer>('incoming'),
     [isolate, setIsolate] = useState(false)
   const [hover, highlight] = useState<Hit>()
@@ -74,6 +75,7 @@ export function World({
     [attempt, retry] = useState(0)
   const [result, store] = useState<{ key: string; tile: Tile }>()
   const [listing, list] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
   const [dark, theme] = useState(document.documentElement.classList.contains('dark'))
   const { w, h } = size
   const view = projection(camera, w, h),
@@ -109,14 +111,15 @@ export function World({
       return
     }
     const start = performance.now()
+    const duration = Math.min(
+      640,
+      200 +
+        85 * Math.abs(Math.log2(end.k / camera.k)) +
+        240 * Math.min(1, Math.hypot(end.x - camera.x, end.y - camera.y) / 700000),
+    )
     function tick(time: number) {
-      const elapsed = clamp((time - start) / 420, 0, 1),
-        p = elapsed * elapsed * (3 - 2 * elapsed)
-      move({
-        x: camera.x + (end.x - camera.x) * p,
-        y: camera.y + (end.y - camera.y) * p,
-        k: camera.k * (end.k / camera.k) ** p,
-      })
+      const elapsed = clamp((time - start) / duration, 0, 1)
+      move(elapsed === 1 ? end : flight(camera, end, elapsed))
       if (elapsed < 1) frame.current = requestAnimationFrame(tick)
     }
     frame.current = requestAnimationFrame(tick)
@@ -164,12 +167,16 @@ export function World({
   }, [])
   useEffect(() => {
     if (focus) {
+      const [x, y] = layout.centers?.[focus.zone] ?? [focus.x, focus.y]
       fly({
-        x: focus.x,
-        y: focus.y,
-        k: 3.5,
+        x,
+        y,
+        k: layout.centers ? clamp(3.2 * Math.sqrt(100000 / focus.size), 2.5, 5.5) : 3.5,
       })
-      if (w < 900) canvas.current?.scrollIntoView({ block: 'center' })
+      if (matchMedia('(max-width:980px)').matches) {
+        canvas.current?.focus({ preventScroll: true })
+        canvas.current?.scrollIntoView({ block: 'start' })
+      }
     }
   }, [focus])
   useEffect(() => {
@@ -260,8 +267,8 @@ export function World({
     current,
     dark,
     lang,
-    w,
-    h,
+    size,
+    toolsOpen,
     memory,
   ])
   const controls = [
@@ -292,12 +299,13 @@ export function World({
           role="group"
           aria-label={c.map + ' · ' + c.guide}
           onKeyDown={(e) => {
-            const delta = 64 / view.scale
+            const delta = 64 / view.scale,
+              vertical = 64 / view.scaleY
             const actions: Record<string, () => void> = {
               ArrowLeft: () => fly({ ...camera, x: camera.x - delta }, false),
               ArrowRight: () => fly({ ...camera, x: camera.x + delta }, false),
-              ArrowUp: () => fly({ ...camera, y: camera.y - delta }, false),
-              ArrowDown: () => fly({ ...camera, y: camera.y + delta }, false),
+              ArrowUp: () => fly({ ...camera, y: camera.y - vertical }, false),
+              ArrowDown: () => fly({ ...camera, y: camera.y + vertical }, false),
               '+': () => zoom(1.6),
               '=': () => zoom(1.6),
               '-': () => zoom(1 / 1.6),
@@ -324,7 +332,7 @@ export function World({
                 y = e.clientY - d.y
               if (Math.hypot(x, y) > 4) d.moved = true
               if (d.moved)
-                fly({ ...d.cam, x: d.cam.x - x / view.scale, y: d.cam.y - y / view.scale }, false)
+                fly({ ...d.cam, x: d.cam.x - x / view.scale, y: d.cam.y - y / view.scaleY }, false)
             } else {
               const box = e.currentTarget.getBoundingClientRect()
               highlight(pick(scene.current, e.clientX - box.x, e.clientY - box.y))
@@ -356,7 +364,10 @@ export function World({
             </Button>
           ))}
         </div>
-        <details className="world-layers floating">
+        <details
+          className="world-layers floating"
+          onToggle={(e) => setToolsOpen(e.currentTarget.open)}
+        >
           <summary>
             <SlidersHorizontal size={15} />
             {c.layers}
@@ -400,6 +411,7 @@ export function World({
         </details>
         <div className="world-scale floating">
           <b>{camera.k.toFixed(1)}×</b> {level}
+          {!center && camera.k < 6 && <span> · {c.examples}</span>}
         </div>
         <canvas
           ref={mini}
@@ -461,6 +473,14 @@ export function World({
           )
         )}
       </div>
+      {focus && (
+        <button
+          className="evidence-jump"
+          onClick={() => document.getElementById('community-evidence')?.focus()}
+        >
+          #{focus.zone + 1} · {c.evidence} ↓
+        </button>
+      )}
       <div className="world-foot">
         <label>
           {c.background}{' '}
@@ -505,7 +525,8 @@ export function World({
           landmarks={selection.landmarks}
           regions={camera.k >= 2.4}
           jump={(g) => {
-            fly({ x: g.x, y: g.y, k: camera.k < 2.4 ? 3.5 : 10 })
+            if (!center && camera.k < 2.4) choose({ ...g })
+            else fly({ x: g.x, y: g.y, k: camera.k < 2.4 ? 3.5 : 10 })
             canvas.current?.focus()
           }}
           key={key + layer + isolate + selection.visible.length}
@@ -514,7 +535,8 @@ export function World({
       <details className="world-info">
         <summary>{c.branches}</summary>
         <p>
-          {c.model} {c.legendDegree} {c.legend} {c.guide}
+          {c.model} {layout.method === 2 ? c.method : c.original} {c.legendDegree} {c.legend}{' '}
+          {c.guide}
         </p>
         <p>
           {layout.zones} {c.communities.toLocaleLowerCase(lang)} · {layout.singles} {c.lone} ·{' '}
@@ -617,6 +639,74 @@ function Visible({
     </div>
   )
 }
+export function Evidence({ g, lang, version }: { g: Landmark; lang: Language; version: string }) {
+  const c = worldCopy[lang],
+    rows = g.evidence
+  const fmt = (n: number) => n.toLocaleString(lang)
+  return (
+    <section tabIndex={-1} id="community-evidence" className="map-evidence">
+      <h3>
+        {c.community} #{g.zone + 1} · {fmt(g.size)} {c.articles.toLocaleLowerCase(lang)}
+      </h3>
+      <p>
+        {c.examples} ·{' '}
+        <a lang="tr" href={link({ view: 'article', id: g.id, version })}>
+          {g.title}
+        </a>
+      </p>
+      {!rows?.length ? (
+        <p>{rows ? c.missing : c.unavailable}</p>
+      ) : (
+        <>
+          <div>
+            <strong>{c.evidence}</strong>
+            <span>{c.memberCount}</span>
+          </div>
+          {rows.map((r) => (
+            <div key={r.id}>
+              <span>
+                <a lang="tr" href={link({ view: 'category', id: r.id, version })}>
+                  {r.title}
+                </a>
+                {r.item && (
+                  <>
+                    {' '}
+                    ·{' '}
+                    <a
+                      href={'https://www.wikidata.org/wiki/' + r.item}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {r.item} ↗
+                    </a>
+                  </>
+                )}
+                <br />
+                {c.allMembers} · {fmt(r.total)}
+              </span>
+              <span>
+                <strong>
+                  {(r.members / g.size).toLocaleString(lang, {
+                    style: 'percent',
+                    maximumFractionDigits: 2,
+                  })}
+                </strong>
+                <br />
+                {fmt(r.members)} / {fmt(g.size)}
+              </span>
+            </div>
+          ))}
+          {rows.every((r) => 10 * r.members < g.size) && (
+            <p>
+              <strong>{c.weak}</strong>
+            </p>
+          )}
+          <p>{c.categoryNote}</p>
+        </>
+      )}
+    </section>
+  )
+}
 export function Communities({
   layout,
   lang,
@@ -637,8 +727,9 @@ export function Communities({
         {c.communities} <span>{layout.zones}</span>
       </h2>
       <p>{c.note}</p>
+      {focus && <Evidence g={focus} lang={lang} version={layout.version} />}
       <small>
-        {c.examplesLimit} {layout.groups.length}
+        {c.examples} · {c.examplesLimit} {layout.groups.length}
       </small>
       <div>
         {layout.groups.map((g, i) => (
