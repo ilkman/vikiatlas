@@ -16,7 +16,8 @@ PRIVATE_NAME = re.compile(
     r"playwright-report|test-results|browser-profile[^/]*|[^/]*-profile|"
     r"id_(?:rsa|ed25519|ecdsa|dsa)[^/]*|[^/]*(?:ssh[-_]key|private[-_]key)[^/]*|"
     r"[^/]*[-_](?:key|rsa|ed25519|ecdsa)|(?:credentials|secrets?)\.[^/]+|"
-    r"[^/]*\.(?:pem|p12|pfx|key|ppk|openssh|cnf|db|sqlite3?|har|log|trace|sarif))(/|$)"
+    r"tmp|sha1sums\.txt|[^/]*\.(?:sql(?:\.gz)?|jsonl|dump|sqlite[\w-]*|db(?:-[\w-]+)?|"
+    r"pem|p12|pfx|key|ppk|openssh|cnf|har|log|trace|sarif))(/|$)"
 )
 PRIVATE_DATA = re.compile(
     rb"(?i)-----BEGIN (?:[\w ]+ )?PRIVATE KEY-----|PuTTY-User-Key-File-\d+:|"
@@ -105,13 +106,20 @@ def build_errors(files: set[str], revision: str) -> Iterator[str]:
         target = dist / name
         if not target.is_file() or source.read_bytes() != target.read_bytes():
             yield "Missing or changed public asset"
-    # The current SPA has one HTML entry, direct script/style links and local CSS fonts.
+    # One HTML entry, one optional Network import from the entry, and local CSS fonts.
     if not all((dist / name).is_file() for name in ("index.html", "licenses.md")):
         yield "Missing hosted entry point or license report"
         return
     html = (dist / "index.html").read_text(encoding="utf-8")
     linked = set(re.findall(r'"/(assets/[\w-]+\.(?:js|css))"', html))
     expected = assets | linked | {"index.html", "licenses.md"}
+    for script in linked:
+        if script.endswith(".js") and (dist / script).is_file():
+            content = (dist / script).read_text(encoding="utf-8")
+            imports = re.findall(r"""import\([`"']\./(Network-[\w-]+\.js)[`"']\)""", content)
+            if len(imports) > 1:
+                yield "Unexpected dynamic imports"
+            expected.update("assets/" + name for name in imports)
     for css in linked:
         if css.endswith(".css") and (dist / css).is_file():
             text = (dist / css).read_text(encoding="utf-8")

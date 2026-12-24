@@ -4,7 +4,7 @@ import re
 import unicodedata
 from collections.abc import Awaitable
 from datetime import UTC, datetime, timedelta
-from typing import Literal, Protocol, Self
+from typing import Annotated, Literal, Protocol, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -13,11 +13,124 @@ from .mediawiki import MediaWiki, Payload, Problem
 PAGE = 8
 LAST_OFFSET = 72
 MAX_NEIGHBORS = 24
+NETWORK_MAX_ID = 20_000_000
+
+
+class MapQuery(BaseModel):
+    """Continuation is tied to a particular snapshot, never to a moving index."""
+
+    view: Literal["overview", "group", "sparse", "category", "article", "search", "path"] = (
+        "overview"
+    )
+    id: int = Field(default=0, ge=0, le=NETWORK_MAX_ID)
+    target: int = Field(default=0, ge=0, le=NETWORK_MAX_ID)
+    q: str = Field(default="", max_length=255)
+    direction: Literal["all", "incoming", "outgoing", "mutual"] = "all"
+    after: int = Field(default=0, ge=0, le=NETWORK_MAX_ID)
+    limit: int = Field(default=24, ge=1, le=48)
+    version: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        if (
+            self.after
+            and not self.version
+            or self.view == "search"
+            and (not self.q or self.after > 240)
+            or self.view in ("category", "article", "path")
+            and not self.id
+            or self.view == "path"
+            and not self.target
+        ):
+            raise ValueError("Invalid snapshot request")
+        return self
 
 
 class Article(BaseModel):
     id: int = Field(gt=0)
     title: str = Field(min_length=1, max_length=255)
+
+
+type Total = Annotated[int, Field(ge=0, lt=2**53)]
+type Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+
+
+class Region(BaseModel):
+    id: Total
+    title: str | None = Field(max_length=255)
+    size: Total
+
+
+class Baseline(BaseModel):
+    project: Literal["trwiki"]
+    method: Literal[1]
+    date: str = Field(pattern=r"^[0-9]{8}$")
+    acquired: datetime
+    version: Digest
+    checksum: Digest
+    partial: Literal[True]
+    articles: Total
+    links: Total
+    groups: list[Region] = Field(min_length=1, max_length=13)
+    matrix: list[list[Total]] = Field(max_length=13)
+    counts: dict[
+        Literal[
+            "rows",
+            "other_source",
+            "other_target",
+            "unmatched",
+            "unknown_id",
+            "eligible",
+            "excluded_source",
+            "self",
+            "unresolved_redirect",
+        ],
+        Total,
+    ]
+    sources: dict[
+        Literal["page", "pagelinks", "linktarget", "redirect", "categorylinks", "page_props"],
+        Annotated[str, Field(pattern=r"^[a-f0-9]{40}$")],
+    ]
+
+    @model_validator(mode="after")
+    def totals(self) -> Self:
+        n = len(self.groups)
+        if (
+            len(self.matrix) != n
+            or any(len(row) != n for row in self.matrix)
+            or sum(map(sum, self.matrix)) != self.links
+            or len({g.id for g in self.groups}) != n
+            or sum(g.size for g in self.groups) != self.articles
+            or self.acquired.utcoffset() != timedelta(0)
+        ):
+            raise ValueError("Invalid snapshot totals")
+        return self
+
+
+class NetworkPage(Article):
+    revision: int = Field(gt=0, lt=2**53)
+    item: str | None = Field(pattern=r"^Q[1-9][0-9]{0,18}$")
+    incoming: Total
+    outgoing: Total
+    unmatched: Total
+    hub: Total
+    matched: str | None = Field(default=None, max_length=255)
+    kind: Literal["incoming", "outgoing", "mutual"] | None = None
+    outVia: str | None = Field(default=None, max_length=255)
+    inVia: str | None = Field(default=None, max_length=255)
+
+
+class NetworkResult(BaseModel):
+    meta: Baseline
+    items: list[NetworkPage] = Field(default_factory=list, max_length=48)
+    center: NetworkPage | None = None
+    target: NetworkPage | None = None
+    status: Literal["limited", "found", "disconnected"] | None = None
+    next: Total | None = None
+    clipped: bool = False
+    label: str | None = Field(default=None, max_length=255)
+    categories: list[Article] = Field(default_factory=list, max_length=12)
+    more_categories: bool = False
 
 
 class Search(BaseModel):

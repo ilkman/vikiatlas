@@ -4,7 +4,7 @@
 
 Türkçe Vikipedi’de katkı verebileceğiniz bir madde bulun, önerinin dayandığı kanıtı inceleyin ve değişikliği Vikipedi’de yapın. VikiAtlas ücretsiz, açık kaynaklı ve salt okunur bir çalışma alanıdır.
 
-**Geliştirme aşaması** · Yerel olarak çalışır. Hesap, API anahtarı, veritabanı veya Toolforge erişimi gerekmez. Henüz herkese açık bir hizmet yoktur.
+**Geliştirme aşaması** · Yerel olarak çalışır. Hesap, API anahtarı veya Toolforge erişimi gerekmez. Yalnızca isteğe bağlı bilgi ağı için yerel veritabanı gerekir. Henüz herkese açık bir hizmet yoktur.
 
 ![Ana sayfada kaynak bekleyen maddeler ve katkı seçenekleri](docs/screenshots/home.png)
 
@@ -14,6 +14,8 @@ Türkçe Vikipedi’de katkı verebileceğiniz bir madde bulun, önerinin dayand
 2. Ek kaynak, kaynaksız ifadeler, öksüz maddeler ve biçem düzenleme listelerinde **Konu** için İstanbul ya da **Kategori** için Örümcekler yazmayı deneyin. **Kanıt** bölümünde alınma zamanına bakın, madde sürümünü güncel kayıtla karşılaştırın. Kırmızı bağlantılar için kaynak madde olarak Ankara’yı deneyin.
 3. **Madde atlası** içinde **/** ile aramayı açın. Bir madde seçin ve bağlantı yönlerini grafikte veya **Liste** görünümünde inceleyin. Giriş metnindeki komşuları süzebilir, bir başlığı kaydedebilir veya bağlantıyı paylaşabilirsiniz. Dünya simgesinden arayüz dilini değiştirebilirsiniz.
 4. **VikiRadar** ile madde değişikliklerini, yeni maddeleri veya günlük kayıtlarını süzün. **İncele** ile sürümleri kontrol edin. **Fark** bağlantısı tam karşılaştırmayı Vikipedi’de açar. Yeni kayıtları hazır olduğunuzda listeye alın.
+
+5. **[Bilgi ağı](docs/NETWORK.md)** ile tarihli bir Türkçe Vikipedi dökümünü çevrimdışı inceleyin. Bir grup seçin, madde arayın, gelen ve giden bağlantıları karşılaştırın veya yönlü bir yol bulun. Güncel kanıtları Katkı merkezi veya VikiRadar ile kontrol edin. Gruplar sabit bir bağlantı kuralına dayanır ve kalite göstergesi değildir.
 
 ![İstanbul maddesinin örneklenmiş bağlantıları ve madde ayrıntıları](docs/screenshots/atlas.png)
 
@@ -25,7 +27,7 @@ Türkçe Vikipedi’de katkı verebileceğiniz bir madde bulun, önerinin dayand
 
 - Listeler sınırlıdır. Dizinler gecikebilir, şablonlardan gelen bağlantılar yanıltıcı olabilir. Atlas en çok 24 komşu gösterir. Bir başlığın görünmemesi, bağlantı olmadığı anlamına gelmez.
 - **Kırmızı bağlantı kayda değerlik kanıtı değildir.** Farklı yazımları, yönlendirmeleri ve güvenilir kaynakları kontrol edin. Bazen mevcut bir maddeye bağlantı vermek yeterlidir.
-- Yeni sorgular internet erişimi gerektirir. İstanbul atlası yüklenemezse tarihli bir örnek gösterilebilir. Ana sayfa ve katkı listeleri çevrimdışı veri üretmez.
+- Güncel sorgular internet erişimi gerektirir. İstanbul atlası yüklenemezse tarihli bir örnek gösterilebilir. Ana sayfa ve katkı listeleri çevrimdışı veri üretmez. [Bilgi ağı kurulumu](docs/NETWORK.md#try-it-locally) ayrıdır. Dökümler ve veritabanı pakete dahil değildir.
 - **Planlananlar** arasında daha geniş doğrulama, yeniden üretilebilir listeler ve dışa aktarma var. [Yol haritası](docs/ROADMAP.md) bu çalışmaların koşullarını açıklar.
 
 ## Hızlı başlangıç

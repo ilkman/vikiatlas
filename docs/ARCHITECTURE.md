@@ -1,6 +1,6 @@
 # Architecture and decisions
 
-The local pilot uses one stateless web process. See the [development guide](DEVELOPMENT.md) and [privacy notice](../PRIVACY.md). Persistence, ingestion workers, identity and multi-wiki support are design proposals.
+The local pilot uses one web process with ephemeral provider state and an optional [read-only snapshot](NETWORK.md). See the [development guide](DEVELOPMENT.md) and [privacy notice](../PRIVACY.md). Continuous workers, identity and multi-wiki support are proposals.
 
 ## Request path
 
@@ -16,6 +16,7 @@ FastAPI, single Uvicorn process
   /api/radar            shared, rolling RecentChanges window
   /api/radar/revision   observed change ID -> uncached public revision check
   /api/health           local process only
+  /api/network          bounded local SQLite reads only, optional
        | fixed HTTPS destination, identified HTTPX client
 Turkish Wikipedia Action API
 ~~~
@@ -100,6 +101,23 @@ The [research record](RESEARCH.md) contains the official documentation used for 
 - Treat Wikipedia text as untrusted. Render plain text in React with no HTML injection. Use numeric page and revision IDs plus fixed-host, encoded query parameters for title checks. Copied links omit unrelated URL query parameters. Fragments can contain titles and filters. Production headers restrict resources, framing, referrers and caching. Inline styles are permitted for dynamic layout. Frontend dependencies, photo and font are served locally. The source link must point to the served version before release.
 - Disable access logs. No telemetry SDKs, tracking pixels, database passwords or environment bundle secrets. Dev-server logs and proxy behavior still require inspection before public use. URL fragments stay in browser history. The search API processes query text in GET URLs. Avoid raw URL logging on any layer. Users can delete bookmarks, clear tab history or remove local site data.
 - Display dated archived data only when explicitly available. The file is not merged with fresh results. A status dialog explains the sample and source. If the example becomes unsafe, suppressed or incorrectly attributed, replace or remove it and rebuild.
+
+## Snapshot contract
+
+Decision A14 adds a separate offline index to A3. The web process opens a trusted, operator-selected file with SQLite read-only mode and trusted schema disabled. It starts a transaction per request and never accepts a path or host from a browser. Two simultaneous queries can hold the snapshot semaphore. The synchronous route runs off the event loop with a 100 ms lock timeout and a cooperative 750 ms SQLite progress deadline. These limits cannot interrupt a blocked filesystem or guarantee service under sustained load. VikiRadar still competes with the other live modules for the serial HTTP gate and shared provider cooldown. No network query enters their budget, loader queue or results cache. The application lazily loads the network UI.
+
+GET `/api/network` returns the [typed contract](../backend/atlas.py) from the [indexed reader](../backend/snapshot.py). All responses carry trwiki, nominal dump date, UTC acquisition at initial verified staging, source file hashes, input generation, method, partition checksum, groups, matrix, counts and a permanent partial flag. This flag acknowledges dump skew and exclusions. `next` indicates another bounded window to inspect, possibly empty. Send it as `after` with the same filters and `version`. IDs, including category target IDs, are positive integers through 20 million. Zero selects the remainder group. Default page size 24, maximum 48.
+
+| View | Input and bound | Semantics |
+| --- | --- | --- |
+| overview | Default, ≤13 groups | Rows of the ordered matrix are sources. Counts include the diagonal. |
+| group / sparse | Anchor page ID or 0, after page ID | Indexed members. Sparse scans up to 1,024 plus a lookahead and returns members with at most one incoming edge. |
+| category | Category linktarget ID, after page ID | Observed direct category memberships. Hidden and maintenance categories can appear. A linktarget ID can change between generations. |
+| search | Normalized prefix q, offset through 240 | Turkish-aware folded prefix range over titles and resolved aliases. The matched spelling can differ from the destination. |
+| article | ID, direction all / incoming / outgoing / mutual, after neighbor ID | Merge ordered forward and reverse scans to their common complete boundary. Read at most 257 per side when filtering. Return disjoint direction classes, two possible redirect witnesses, degrees, unmatched target count and up to 12 categories. |
+| path | ID and target | Directed bidirectional breadth-first search, expanding a smaller frontier by complete layers. First intersection gives a shortest path. Stop at 5 layers, 512 expansions or 12,000 traversed links. Only exhaustion proves disconnection within this index. |
+
+Version conflicts return 409. Invalid requests return 422, unavailable pages 404, local contention 429 and missing configuration or unreadable generations 503. All API responses use no-store. Never place a database in a static mount. See [recovery and local reconciliation](NETWORK.md#import-and-recovery).
 
 ## Proposed evolution
 

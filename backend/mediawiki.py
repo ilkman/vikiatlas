@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 
 API = "https://tr.wikipedia.org/w/api.php"
+WIKIDATA = "https://www.wikidata.org/w/api.php"
 USER_AGENT = "VikiAtlas/0.2 (https://github.com/ilkman/vikiatlas) httpx"
 type Payload = dict[str, Any]
 operation = ContextVar("operation", default="graph")
@@ -138,14 +139,19 @@ class MediaWiki:
         try:
             self.client.cookies.clear()
             async with self.client.stream(
-                "GET", API, params=query, headers={"User-Agent": USER_AGENT}
+                "GET",
+                WIKIDATA if action == "wbgetentities" else API,
+                params=query,
+                headers={"User-Agent": USER_AGENT},
             ) as response:
                 retry = retry_seconds(response.headers.get("retry-after"))
                 if response.status_code == 200:
                     body = bytearray()
                     async for chunk in response.aiter_bytes(65536):
                         body.extend(chunk)
-                        if operation.get() == "radar" and len(body) > 1024 * 1024:
+                        if (operation.get() == "radar" or action == "wbgetentities") and len(
+                            body
+                        ) > 1024 * 1024:
                             raise Problem(502, "upstream")
             if response.status_code == 200:
                 data = json.loads(body)
@@ -155,7 +161,9 @@ class MediaWiki:
                 if "warnings" in data:
                     raise Problem(502, "upstream")
                 if not code and (
-                    action in data or (query.get("generator") and data.get("batchcomplete") is True)
+                    action in data
+                    or (action == "wbgetentities" and "entities" in data)
+                    or (query.get("generator") and data.get("batchcomplete") is True)
                 ):
                     return data, 0
                 if code in {"missingtitle", "invalidtitle", "nosuchrevid"}:

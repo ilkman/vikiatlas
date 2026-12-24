@@ -17,6 +17,10 @@ from scripts.check_repository import PRIVATE_DATA, PRIVATE_NAME, build_errors, d
         "test-results/video.webm",
         ".aws/credentials",
         "my-private-key.txt",
+        "trwiki-20261201-page.sql.gz",
+        "server.stage.sqlite-journal",
+        "tmp/report.png",
+        "replay.jsonl",
     ],
 )
 def test_private_or_generated_paths(name):
@@ -50,6 +54,10 @@ def test_hosted_artifacts(tmp_path, monkeypatch):
     assert list(build_errors(set(), "a" * 40))
     Path("dist/index.html").write_text('<script src="/assets/app.js"></script>')
     (assets / "app.js").write_text("a" * 40)
+    assert not list(build_errors(set(), "a" * 40))
+    (assets / "app.js").write_text("a" * 40 + ";import('./Network-build.js')")
+    assert list(build_errors(set(), "a" * 40))
+    (assets / "Network-build.js").write_text("")
     assert not list(build_errors(set(), "a" * 40))
     (assets / "extra.js").write_text("")
     assert list(build_errors(set(), "a" * 40))

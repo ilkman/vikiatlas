@@ -6,6 +6,8 @@ Changes are grouped by user impact. The application version in the source tree i
 
 ### Added
 
+- [Bilgi ağı / Network](docs/NETWORK.md) imports dated Turkish Wikipedia SQL exports locally, serves bounded group, category, neighborhood, low in-degree and directed path queries, and connects to the focused atlas, discovery and VikiRadar. Includes an independent audit, rendering comparison and small offline reconciliation experiment.
+
 - [VikiRadar](docs/RADAR.md) for recent Turkish Wikipedia activity, new articles, repeated changes and selected public logs. Pause and resume, inspect a public revision pair, see sample limits and check the full record on Wikipedia.
 
 - [Contributor discovery](https://github.com/ilkman/vikiatlas/pull/2) with a Turkish home view, six evidence-backed worklists, topic and category filters, revision checks and Wikipedia handoffs.

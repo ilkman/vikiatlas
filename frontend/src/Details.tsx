@@ -261,6 +261,9 @@ export function Details({
           <a className="article-link" href={discoveryLink(feed('red', page.title))}>
             {t.red} <ChevronRight size={14} />
           </a>
+          <a className="article-link" href={'#/network?view=article&id=' + page.id}>
+            {t.network} <ChevronRight size={14} />
+          </a>
         </div>
       </div>
       <div className="links-head">

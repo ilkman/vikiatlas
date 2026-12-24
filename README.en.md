@@ -4,7 +4,7 @@
 
 Find a Turkish Wikipedia article to improve, inspect the evidence behind the suggestion and make your edit on Wikipedia. VikiAtlas is a free, open-source, read-only workspace.
 
-**Development status** · Runs locally without an account, API key, database or Toolforge access. There is no public deployment yet.
+**Development status** · Runs locally without an account, API key or Toolforge access. Only the optional snapshot network needs a local database. There is no public deployment yet.
 
 ![Home view with articles requesting citations and a choice of contribution tasks](docs/screenshots/home.png)
 
@@ -14,6 +14,8 @@ Find a Turkish Wikipedia article to improve, inspect the evidence behind the sug
 2. For more citations, unsourced claims, orphaned articles and style cleanup, try İstanbul as a **Topic** or Örümcekler as a **Category**. Open **Evidence**, check the retrieval time and compare the article revision with the current record. For red links, try Ankara as the referring article.
 3. In **Article atlas**, press **/** to search. Select an article and inspect link directions on the graph or in **List**. Filter to neighbors linked in the lead, save a title or share a link. Use the globe menu to switch the interface from Turkish to English.
 4. In **VikiRadar**, filter article changes, new articles or log entries. Select **Inspect** to check revision evidence. **Diff** opens the full comparison on Wikipedia. Show incoming records when you are ready.
+
+5. In **[Network](docs/NETWORK.md)**, explore a dated Turkish Wikipedia snapshot offline. Choose a group, search for an article, compare incoming and outgoing links, or trace a directed path. Follow up in Discovery or VikiRadar to check current evidence. Groups reflect a fixed link rule and carry no quality judgment.
 
 ![Article atlas showing sampled links and article details for İstanbul](docs/screenshots/atlas.png)
 
@@ -25,7 +27,7 @@ Find a Turkish Wikipedia article to improve, inspect the evidence behind the sug
 
 - Lists are bounded. Indexes can lag and template links can mislead. The atlas shows up to 24 neighbors. Absence from the sample cannot rule out a link.
 - **A red link does not establish notability.** Check alternate titles, redirects and reliable sources. Linking to an existing article may be enough.
-- New queries require internet access. A dated example may appear if the İstanbul graph fails to load. Home and discovery have no offline worklists.
+- Current evidence requires internet access. A dated example may appear if the İstanbul graph fails to load. Home and discovery have no offline worklists. The [snapshot setup](docs/NETWORK.md#try-it-locally) is separate. No dumps or database are bundled.
 - **Planned work** includes broader validation, reproducible lists and export. The [roadmap](docs/ROADMAP.md) explains the conditions for each.
 
 ## Quick start

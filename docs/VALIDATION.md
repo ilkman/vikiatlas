@@ -6,6 +6,82 @@ The [development guide](DEVELOPMENT.md) describes the offline suite and its scop
 
 A separate read-only review assessed both languages, evidence, data handling, contributor workflows and hosting readiness. It found ambiguous filter instructions and incomplete artifact checks. Both READMEs now name the supported tasks. Hosted verification checks the entry point, referenced assets and exact checkout URL. A local dirty checkout was rejected in hosted mode. Public reachability of the matching source remains an operator check.
 
+## Phase 4 · Snapshot network
+
+Local observations on 24 December 2026 using Windows, Python 3.14.4, Node 24.14.1 and headless Edge. See the [runbook](NETWORK.md) and [research](RESEARCH.md#phase-4-data-and-scale). This is a dated structural graph. It gives no guarantee of a complete, simultaneously consistent encyclopedia.
+
+### Input and reconciliation
+
+The [1 December 2026 trwiki export](https://dumps.wikimedia.org/trwiki/20261201/) passed the [published manifest](https://dumps.wikimedia.org/trwiki/20261201/trwiki-20261201-sha1sums.txt) checks. Acquisition recorded at 21:17:41 UTC on 24 December for the audited build. Input generation `c9979238a48569631994ef24823d45cf65b7eec14f0bd54d46bfdf9d43e32067`. Sizes in bytes, using gzip trailers for these individual files below 4 GiB.
+
+| SQL table | Compressed | Expanded |
+| --- | ---: | ---: |
+| page | 111,683,093 | 422,852,775 |
+| redirect | 4,727,794 | 17,139,850 |
+| linktarget | 117,011,244 | 494,176,906 |
+| pagelinks | 358,856,485 | 2,237,046,675 |
+| page_props | 22,456,903 | 101,707,856 |
+| categorylinks | 129,267,562 | 929,234,502 |
+| Total | 744,003,081 | 4,202,158,564 |
+
+Of 1,050,916 namespace-zero pages, 339,023 were redirects, including 304 without an eligible destination. The remaining **711,893** pages include non-redirect mainspace records regardless of official article-count criteria. There were 11,270,108 linktarget rows across namespaces and 6,310,817 retained category memberships.
+
+| First matching pagelinks outcome | Rows |
+| --- | ---: |
+| Input | 110,154,081 |
+| Other source namespace | 38,114,383 |
+| Absent or excluded source | 346,045 |
+| Other target namespace | 2,039,278 |
+| Unavailable target ID | 0 |
+| Title without page match | 12,215,246 |
+| Unresolved redirect | 231 |
+| Self-link after resolution | 10,782 |
+| Eligible before deduplication | 57,428,116 |
+| Duplicate ordered pairs removed | 281,979 |
+| Distinct directed links | **57,146,137** |
+
+1,255,633 retained pairs required redirect resolution. Both degree sums and the matrix sum matched the edge count. 28,508 articles had zero observed incoming edges, including 143 with no edges either way. These are counts in the index only. The 12 anchor groups account for 202,296 pages. The remaining 509,597 show the limits of this method for topic discovery. Independent builds produced the same SHA-256 over ascending page ID and group ID pairs, `e35470ab6b089cfb7e16cfd3ab62f72b073dee8bd8bd9f6be82eff0351584b80`.
+
+The [offline audit](../scripts/audit_atlas.py) independently decoded the corresponding source tables using a separate CSV parser and joins. All 14,021 direct and 332 redirect-resolved outgoing pairs agreed for 26 named articles and six 90–500-byte pages. No omitted or extra pairs, differing first aliases or source title/revision mismatches in that panel. It includes Turkish case distinctions, biographies, science, sports and navigation-heavy candidates. SQL cannot establish template origin or prose authorship. This does not test the separate live explorer’s lead scanner.
+
+707,245 distinct item IDs were observed. The first 100 mapped pages in ID order with ID divisible by 4,093 matched the independent page property join. Two [Wikibase](https://www.mediawiki.org/wiki/Wikibase/API) batches at 21:18 UTC matched 100/100 exact trwiki sitelink titles. This systematic sample cannot establish all joins or historical sitelink state.
+
+### Costs and limits
+
+One full measured run including both digest checks took 461.66 seconds. Pagelinks staging took 196.71 seconds (about 560,000 rows/s). Index publication took 138.75 seconds. Peak importer working set from Windows process counters was 299,171,840 bytes. Stage and serving files measured 1,623,535,616 and 1,874,993,152 bytes respectively, including indexes. These figures exclude additional temporary sort space and OS file caches. They do not predict hosted performance.
+
+[ASGI benchmark](../scripts/benchmark_atlas.py), one warmup then 30 requests per operation, nearest-rank p95. Provider mock rejects every outbound call. Simulated 45 radar admissions and 22 attempts, verified the next radar attempt was capped, then observed zero additional provider calls or admissions over 186 local reads. This tests isolation of counters only. Existing concurrent live modules can still wait on one HTTP gate, shared cooldown or a full loader queue. Require mixed-load tail latency, 429 rates and fairness measurements before hosting.
+
+| Query | p95 ms | JSON bytes | Offline gzip bytes |
+| --- | ---: | ---: | ---: |
+| Overview | 5.62 | 2,427 | 1,382 |
+| İstanbul group | 4.08 | 5,511 | 2,258 |
+| Prefix | 3.59 | 6,638 | 2,454 |
+| 48 neighbors | 5.55 | 11,786 | 3,479 |
+| Mutual | 7.01 | 4,886 | 2,036 |
+| İstanbul to Ankara | 4.90 | 3,000 | 1,524 |
+
+Offline gzip is a comparison, not observed transport compression. Python gzip of the local bundle measured 153,526 bytes total JavaScript and 11,333 bytes CSS. The network module loads separately. Fonts and imagery are additional.
+
+[Synthetic comparison](../scripts/benchmark_render.mjs) with three segments per node, identical spiral coordinates, one initial draw per case, then 20 pan updates including two animation frames. WebGL includes context setup and finish. First desktop SVG case includes a cold start. Values are milliseconds, with 100 layout repetitions per case.
+
+| Viewport width | Nodes | Layout SVG / GL | Draw SVG / GL | Pan p95 SVG / GL |
+| --- | ---: | ---: | ---: | ---: |
+| 1366 | 25 | 0.016 / 0.009 | 81.8 / 10.4 | 11.7 / 8.4 |
+| 1366 | 250 | 0.035 / 0.033 | 4.6 / 6.0 | 8.4 / 8.5 |
+| 1366 | 1,000 | 0.142 / 0.120 | 15.5 / 4.7 | 8.5 / 8.5 |
+| 390 | 25 | 0.017 / 0.009 | 4.4 / 5.4 | 8.5 / 8.4 |
+| 390 | 250 | 0.034 / 0.032 | 4.1 / 4.3 | 8.4 / 8.4 |
+| 390 | 1,000 | 0.128 / 0.118 | 14.7 / 4.5 | 8.4 / 8.5 |
+
+These are primitive rendering costs on one desktop. No labels, picking, real phone GPU, Sigma runtime or force simulation. In the actual application with 24 İstanbul neighbors, graph/list switch p95 over 20 each after one discarded pair was 9.5/8.7 ms at 1366 px and 8.4/8.7 ms at 320 px. Checked widths 1440, 1366, 1024, 820, 390 and 320 px. Axe reported no violations on the tested light overview, dark article and narrow list. Screen readers, physical devices and participant comprehension remain unverified.
+
+### Independent review and follow-up
+
+Separate read-only reviews examined the importer, security, query plans, pagination, aggregate counts and interface. Fixed sparse target IDs conflated with absent titles, unsafe output replacement, static-root placement, ambiguous endpoint arrows, invalid discovery topics, inaccessible truncated labels and crowded dense layouts. The independent raw scan found no unknown target IDs from eligible sources in this dump. The local suite exercises snapshot recovery, synthetic replay, query limits and browser handoffs. It does not establish operational readiness or continuous coverage.
+
+Replay rebuilds all edges in its bounded in-memory fixture, with cost proportional to retained titles plus links times the redirect bound. A production incremental batch would need at least one current-state lookup per distinct affected page or batched equivalent, plus reverse dependencies for moves and invalidations. A high-degree change can approach full-rebuild cost. No measured sustained event rate, reconciliation throughput or approved deployment budget.
+
 ## Phase 3 · VikiRadar
 
 Local checks on 24 December 2026 used Python 3.14.4, Node 24.14.1 and headless Edge. See the [method and limits](RADAR.md) and [commands](DEVELOPMENT.md).

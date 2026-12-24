@@ -62,6 +62,13 @@ The [audit](DISCOVERY.md) distinguishes local acceptance from public rollout. Th
 
 See [VikiRadar](RADAR.md) for selection rules. The production event latency target requires a separate observation study.
 
+## Phase 4 local acceptance
+
+- N1. Open a versioned [network](NETWORK.md) without a provider request. Show dump date, counts, method and uncertainty. Keep every earlier module usable without a database.
+- N2. Search articles and resolved aliases, explore ordered groups and observed categories, filter neighbors and inspect directed paths with a visible limit state. Keep every graph destination available as text.
+- N3. Verify current evidence separately. Never prioritize edits by degree, group or a missing target. Preserve attribution, keyboard navigation and both languages and themes.
+- N4. Rebuild and compare partitions, reconcile exclusions, audit representative directed links and item joins, and measure storage and bounded queries. Keep ingestion local and opt-in. Production synchronization remains gated.
+
 ## Example atlas journey
 
 Search for Ankara, choose the main article, toggle **Giden**, inspect an outgoing title and open the same result in **Liste**. Follow the article, inspect its short extract, open the source in a new tab and use Back to resume the previous graph. A copied link identifies the center. Reopening it may produce different neighbors after edits. A reproducible historical worklist will require a snapshot identifier.
@@ -101,4 +108,4 @@ Additional opportunities include **link rescue** after a move, **source reuse di
 | Does it fit shared infrastructure? | Bounded requests, cached p95 below 100 ms locally, JS ≤160 kB gzip and CSS ≤20 kB gzip. | Reproducible local checks, then controlled measurements on authorized infrastructure. |
 | Are suggestions useful? | Before enabling recommendations, at least 40 of 50 independently checked suggestions per type are actionable, with zero severe safety findings. | Turkish maintainers review examples, report disagreements and false-positive causes. |
 
-These thresholds are proposed gates. No participant research or production telemetry has occurred. Anonymous access and source inspection stay free. No paid dependency, ads, third-party tracking, wiki writing, sanctions, automated moderation, identity linking or social ranking. The local pilot excludes accounts, private data, bulk indexing, continuous jobs and external notifications.
+These thresholds are proposed gates. No participant research or production telemetry has occurred. Anonymous access and source inspection stay free. No paid dependency, ads, third-party tracking, wiki writing, sanctions, automated moderation, identity linking or social ranking. The local pilot excludes accounts, private data, continuous jobs and external notifications.

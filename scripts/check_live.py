@@ -4,14 +4,52 @@ import argparse
 import asyncio
 import gzip
 import json
+import re
+import sqlite3
 import statistics
 import time
+from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 
 from backend.atlas import Activity, Discovery, Graph, Inspection, Search
 from backend.main import app
+from backend.mediawiki import MediaWiki
+
+
+def sample_items(snapshot: Path):
+    with closing(sqlite3.connect(snapshot.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        rows = db.execute("""SELECT item,title FROM article WHERE id % 4093=0
+                        AND item IS NOT NULL ORDER BY id LIMIT 100""").fetchall()
+    if len(dict(rows)) != 100 or any(not re.fullmatch(r"Q[1-9][0-9]{0,18}", i) for i, _ in rows):
+        raise ValueError("Insufficient unique items")
+    return rows
+
+
+async def sitelinks(snapshot: Path):
+    """Two bounded Wikidata reads. Report agreement without logging titles."""
+    rows = await asyncio.to_thread(sample_items, snapshot)
+    matches = 0
+    async with httpx.AsyncClient(timeout=6, follow_redirects=False) as client:
+        provider = MediaWiki(client)
+        for start in (0, 50):
+            batch = rows[start : start + 50]
+            if start:
+                await asyncio.sleep(1)
+            async with asyncio.timeout(22):
+                result = await provider.read(
+                    action="wbgetentities",
+                    props="sitelinks",
+                    sitefilter="trwiki",
+                    ids="|".join(i for i, _ in batch),
+                )
+            for key, title in batch:
+                entity = result["entities"].get(key, {})
+                record = entity.get("sitelinks", {}).get("trwiki", {})
+                matches += int(entity.get("id") == key and record.get("title") == title)
+    print(datetime.now(UTC), matches, "of 100 current trwiki sitelinks agreed")
 
 
 async def check(refresh: bool, discovery: bool, radar: bool):
@@ -157,7 +195,15 @@ if __name__ == "__main__":
     parser.add_argument("--refresh-example", action="store_true", help="Replace the dated example")
     parser.add_argument("--discovery", action="store_true", help="Also sample discovery feeds")
     parser.add_argument("--radar", action="store_true", help="Only sample activity and one edit")
+    parser.add_argument(
+        "--sitelinks", type=Path, help="Compare 100 local items to current Wikidata"
+    )
     options = parser.parse_args()
+    if options.sitelinks:
+        if options.radar or options.discovery or options.refresh_example:
+            parser.error("--sitelinks runs separately")
+        asyncio.run(sitelinks(options.sitelinks))
+        raise SystemExit(0)
     if options.radar and (options.refresh_example or options.discovery):
         parser.error("--radar runs separately")
     p95 = asyncio.run(check(options.refresh_example, options.discovery, options.radar))
