@@ -1,0 +1,28 @@
+# Privacy and data flow
+
+**Yerel kullanımda** aramalar, başlıklar ve filtreler VikiAtlas sunucusuna gider. Gerektiğinde sunucu Wikimedia’dan veri ister. Kaydedilen maddeler ve tercihler tarayıcınızda kalır. Paylaşmadan önce bağlantıları, ekran görüntülerini ve günlükleri kontrol edin. [Özel bildirim](SECURITY.md).
+
+This describes the [local build](README.en.md). No public deployment, user accounts, analytics, advertising, tracking cookies or server-side user profiles are configured. Avoid entering sensitive information even on a local instance.
+
+## In the browser
+
+| Data | Location and controls |
+| --- | --- |
+| Saved article IDs and titles, interface language and theme | Origin-specific local storage under `va1.saved`, `va1.lang` and `va1.theme`. They can survive a restart and are accessible to others using the same profile. Remove individual saves or clear site data for that origin to remove all three. No server sync. |
+| Up to 30 unique articles opened in the atlas | Application memory in the tab. Clear **Geçmiş / History** or reload. |
+| Visited routes, titles and filters | URL fragments can appear in history, synced tabs, clipboard links and screenshots. Clearing in-app history does not clear these. Use browser controls and inspect links before sharing. |
+| Static assets | The browser can cache the app, fonts, image and dated İstanbul example. Clear site data and cache to remove local copies. |
+
+The browser loads resources from the same origin. Following a link to Wikipedia, GitHub or another site makes a separate request subject to that site’s policy. The FastAPI build sends a no-referrer policy. The language and theme do not change the source wiki.
+
+## Server and Wikimedia
+
+1. The URL fragment is not sent in the initial HTTP request. The app reads it and sends relevant values in same-origin GET requests. Opening Home requests citation suggestions. Typing in search can send a prefix before submission. Graph and discovery requests include article titles, task types, terms, categories or offsets. URLs and network addresses can be visible to the server and intermediaries.
+2. On a cache miss the [backend](backend/mediawiki.py) requests public data over HTTPS from [Turkish Wikipedia](https://tr.wikipedia.org/w/api.php). Wikimedia can see the server’s outgoing address, project User-Agent and query parameters, including derived article titles. When run locally the outgoing address can be your own. Browser cookies, credentials and client IP headers are not forwarded. A shared request can finish after you leave. See the [Wikimedia privacy policy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy).
+3. API responses use `Cache-Control: no-store`. Separately, one server process shares up to 256 successful results and normalized request keys. Searches can be reused for 90 seconds, discovery for five minutes and graphs for ten. Expiry prevents reuse. Removal happens on subsequent cache access, eviction or process exit. Rate limits count operations and times without visitor IDs. There is no application database or durable query history.
+
+## Logs and publication
+
+The documented Uvicorn command and [Procfile](Procfile) disable access logs. The application does not intentionally record raw queries. Development servers, error traces, proxies, network operators and hosting infrastructure can still record addresses or URLs. Debug logs and browser traces may include response bodies. No external retention period can be promised. Before hosting, verify and document the operator, proxy behavior, retention, access, removal process and contact route in the [hosting checklist](docs/TOOLFORGE.md).
+
+Public GitHub issues, commits, PRs and CI output are separate from the app. Redact examples before posting. The [example and screenshots](frontend/public/THIRD_PARTY.md) are dated public data and can outlast changes on Wikipedia. For accidental disclosure or material that needs removal, [report privately](SECURITY.md) without repeating the sensitive content.

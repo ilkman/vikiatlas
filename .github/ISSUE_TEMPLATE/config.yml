@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Güvenlik ve gizlilik · Security and privacy
+    url: https://github.com/ilkman/vikiatlas/security/advisories/new
+    about: Özel olarak bildirin. Report vulnerabilities or exposure privately. Never include a real secret.
+  - name: Yardım kılavuzu · Support guide
+    url: https://github.com/ilkman/vikiatlas/blob/main/SUPPORT.md
+    about: Başlamadan önce okuyun. Check setup and known limitations first.

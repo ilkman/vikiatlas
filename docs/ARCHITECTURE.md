@@ -1,16 +1,17 @@
 # Architecture and decisions
 
-Status as of the local pilot. Decisions in the first five sections describe this checkout. Persistence, ingestion workers, identity and multi-wiki support are design proposals.
+The local pilot uses one stateless web process. See the [development guide](DEVELOPMENT.md) and [privacy notice](../PRIVACY.md). Persistence, ingestion workers, identity and multi-wiki support are design proposals.
 
 ## Request path
 
 ~~~text
 Browser
-  React state, URL fragment, Graphology, SVG + text list
+  React state, URL fragment, home and discovery, Graphology, SVG + text list
        | same-origin GET
 FastAPI, single Uvicorn process
   /                     Vite dist assets
   /api/search           validate input -> cached prefix search
+  /api/discover         validate selection -> cached public evidence
   /api/graph            validate input -> cached neighborhood
   /api/health           local process only
        | fixed HTTPS destination, identified HTTPX client
@@ -25,6 +26,7 @@ In development Vite serves the frontend and proxies the API. In the built versio
 | [backend/mediawiki.py](../backend/mediawiki.py) | Shared provider session, concurrency, budgets, retry, memory cache |
 | [backend/atlas.py](../backend/atlas.py) | Normalize, resolve, sample, verify and validate response models |
 | [data.ts](../frontend/src/data.ts) and [useArticle.ts](../frontend/src/useArticle.ts) | Browser contracts, graph construction, navigation, cancellation, dated fallback and local preferences |
+| [routes](../frontend/src/routes.ts), [Discovery](../frontend/src/Discovery.tsx), [useDiscovery](../frontend/src/useDiscovery.ts) | Typed fragments, home, task selection, evidence rows, cancellable reads and freshness |
 | [App](../frontend/src/App.tsx), [Search](../frontend/src/Search.tsx), [Graph](../frontend/src/Graph.tsx), [Details](../frontend/src/Details.tsx) | Workspace, command input, spatial view, accessible list and article inspector |
 | [i18n](../frontend/src/i18n.ts), [styles](../frontend/src/styles.css) and [button](../frontend/src/ui/button.tsx) | Typed copy, design variables, control states and theme |
 
@@ -36,21 +38,34 @@ The built-in machine-readable schema is at [local OpenAPI](http://127.0.0.1:8000
 | --- | --- | --- |
 | `/api/health` | None | `{"status":"ok"}`. No network dependency. Probes must not trigger upstream traffic. |
 | `/api/search` | `q` and optional integer `offset` in 0…72, in steps of eight | `hits` of up to eight {id,title} pairs, nullable `next_offset`, `project`, UTC `fetched_at` |
-| `/api/graph` | `title` | `center`, `nodes` including center, directed `edges` as [source ID, target ID], center `revision`, shortened plain-text `extract`, `fetched_at`, `project`, `partial` |
+| `/api/discover` | `kind`, optional `scope`, `q` and `offset` | `project`, normalized selection, `source`, `items`, `next_offset`, UTC `fetched_at`, `partial` |
+| `/api/graph` | `title` | `center`, `nodes` including center, directed `edges` as [source ID, target ID], center `revision`, shortened plain-text `extract`, `fetched_at`, `project`, `partial`, `lead_ids`, `redirected_from`, `excluded_redirects` |
 
 Normalize underscores, NFC, whitespace and Turkish initial lowercase i and ı. Reject empty, control-bearing, delimiter-bearing and oversized inputs before contacting the provider. Cap title length at 255 UTF-8 bytes. All responses are scoped to trwiki. IDs are local to the wiki. Timestamps record successful acquisition, not content creation or cache access. Reject inconsistent title-to-ID mappings across verification pages before caching.
 
 Failures use a small `error` code. A 404 denotes a missing or out-of-scope article, 422 invalid input, 429 local budget pressure, 502 bad upstream response, 503 upstream pressure or transient failure and 504 an exhausted request deadline. A busy response carries a retry interval when available. Frontend errors are translated. Raw response bodies, stack traces and user inputs are excluded from error messages.
 
+## Navigation and discovery contract
+
+Fragments keep the static mount usable without a server-side rewrite. The empty fragment and `#/` open home, `#/discover?kind=…` restores filters and offset, and `#/atlas?title=…` opens the explorer. Legacy encoded titles remain valid. Share a query to repeat a selection, with no promise of the same ordering or historical membership. Selection changes abort obsolete fetches. In-place refresh retains visible evidence with a stale warning on failure. The browser checks expiry without polling Wikimedia.
+
+| Kind | Selection and support | Evidence rule |
+| --- | --- | --- |
+| `citations`, `inline`, `cleanup`, `orphan` | `scope=all` by default, or `topic` / `category` with a required phrase / category name, ≤100 permitted characters. No search operators. | One mainspace search generator with fixed hastemplate, confirmed via filtered templates. Check direct category membership separately in the same query. Orphans additionally need complete, empty direct non-redirect mainspace linkshere data. |
+| `uncategorized` | All only | One Uncategorizedpages querypage generator with visible categories. Suppress any visible membership. For both negative checks require batch completion and no outstanding property cursor. |
+| `red` | All scope with required referring article `q`, offset zero | Resolve one article, reject disambiguation and source over 512,000 bytes. Parse explicit links for that revision. Recheck up to 12 false exists flags in one current info/links batch without redirect resolution. Require both the source link and explicit namespace-zero missing record. Verify unchanged referring ID and revision. Two to three reads. |
+
+All feeds are bounded to 12 candidates per request. Non-red offsets are multiples of 12 through 72 and the provider must supply the next step. Search and report ordering can change. Partial denotes incomplete property retrieval or a clipped red-link check, independently of next-page availability. A clipped source never proves absence. Excessive input, unsupported combinations, disambiguation as red-link source and oversize sources return 422. Items contain `page: {id,title}`, `revision` and nullable `target`. For red links the page is the referring article and target is an exact title with no invented ID. Source is a canonical template, report or referring title. Time and project apply to every row. The UI provides revision permalinks plus repeatable current queries. Live indexes may differ from revision text.
+
 ## Graph semantics and cost
 
 1. Resolve redirects and retrieve page ID, revision, intro extract and up to 24 non-redirect incoming mainspace pages with one query. A redirect requested as center resolves to the destination.
-2. Parse section 0 of that revision for existing outgoing mainspace titles. Favor alphabetic initial characters and ≤19 characters. Evenly space the selection across this subset. Reserve up to seven candidate slots for incoming pages in API order. Fill duplicates or shortages from remaining candidates. Cap at 24 unique titles and 1,100 UTF-8 bytes including center and separators to bound the encoded verification URL.
-3. Query the selected titles together with `prop=links` and `pltitles` restricted to the same set. Limit to 500 records per page. Follow at most one validated link continuation. Twenty-five pages have at most 625 ordered pairs including self-loops. Preserve only observed directions. If continuation remains, mark partial. Filter self-links, missing records and pages without a verified direct edge to the center.
+2. Parse section 0 at the resolved revision with links and wikitext. Intersect authored targets in textual order with the parser's existing mainspace links. Skip common nested templates, wiki tables, comments, ref and literal blocks heuristically. The same prefilter serves red links over the full revision. Select the first 17 lead titles and up to seven early inbound titles, then fill duplicates or shortages. Cap at 24 unique titles and 1,100 UTF-8 bytes including center and separators to bound the encoded verification URL.
+3. Query the selected titles together with `prop=info|links` and `pltitles` restricted to the same set. Limit to 500 records per page. Follow at most one validated link continuation. Twenty-five pages have at most 625 ordered pairs including self-loops. Preserve only observed directions. If continuation remains, mark partial. Exclude redirects without synthesizing edges to their destinations. Fail closed on conflicting title, page, revision or existence observations across batches. Mark incomplete sets partial. Filter self-links, missing records and pages without a verified direct edge to the center.
 4. Sort and deduplicate directed pairs. A maximum of 25 vertices and 600 distinct directed non-self edges reach the browser. Group reciprocal relationships visually with one path. Each edge still counts in the total. The list identifies each center direction and can expand the peer connections relative to its row. Selected direction filters produce an induced subset. Turning peer links off leaves only center edges. Degree-based size and order refer to the unfiltered sample.
-5. The client computes degree and adjacency using Graphology, uses stable placement slots for common sizes and an ellipse for smaller graphs. Hover and focus emphasize connected pages. On smaller screens or long titles some labels are abbreviated or hidden. The list retains complete titles. View changes and filtering do not make network calls.
+5. The client computes degree and adjacency using Graphology, uses stable placement slots for common sizes and an ellipse for smaller graphs. Hover and focus emphasize connected pages. On smaller screens or long titles some labels are abbreviated or hidden. The list retains complete titles. Arrow glyphs and text identify direction. List rows mount verification links and peer buttons on expansion. A local lead filter selects only directly verified neighbors present in the filtered lead. No view or filter requires another graph read.
 
-**Limitations.** Reading the lead plus incoming candidates skews toward short titles and early inbound results. Navigational templates, reference templates and redirect targets may dominate. A redirect neighbor is the literal link target. Opening it can change the center title. Full-page links are used in verification even though the lead supplies candidates. The query sequence is not transactionally consistent. Revision-specific parsing and current link tables may differ during updates. Even `partial=false` describes only verification within the sample. It cannot certify full coverage, missing articles, editorial importance or absence elsewhere.
+**Limitations.** Early prose and early inbound links have an advantage. The scanner can miss markup variants or include image captions. Inbound and peer records can include navigation and citation links. Excluding redirect neighbors loses legitimate paths. The old dated example lacks lead metadata and retains its original literal redirects and short-title sampling. Full-page links are used in verification even though the lead supplies candidates. The query sequence is not transactionally consistent. Revision-specific parsing and current link tables may differ during updates. Even `partial=false` describes only verification within the sample. It cannot certify full coverage, missing articles, editorial importance or absence elsewhere.
 
 ## Architecture decisions
 
@@ -62,15 +77,20 @@ Failures use a small `error` code. A 404 denotes a missing or out-of-scope artic
 | A4 | Graphology plus SVG | Native SVG labels, focus, keyboard controls and DOM testing at this size. No WebGL requirement. Sigma.js remains the preferred large-network renderer. Evaluate on real neighborhoods beyond 250 nodes or if p95 draw latency exceeds 100 ms. Keep the text view and preserve edge semantics. |
 | A5 | Vite SPA, Tailwind, shadcn/ui-style local components, Radix | A stateful exploratory workspace needs little server-rendered content. Locally served assets avoid third-party requests. Keep CSS variables for both themes. Reassess server rendering if public indexable reports become a goal. |
 | A6 | No write grants, no outbound recommendation engine | A transparent observation is useful before any edit recommendation. Preserve the active wiki's own permissions, review and history. No planned automated publication. |
+| A7 | Home previews one existing feed | Reuse the citation cache and defer the graph. No extra aggregate queries or invented activity. |
+| A8 | DiscoveryProvider protocol and ActionDiscovery adapter | One small asynchronous contract in atlas.py. A later replica reader must return equivalent identifiers, provenance, scope, UTC and uncertainty. Audit lag and comparable evidence before switching. |
+| A9 | Serial HTTP attempts with shared per-key tasks | Give queued searches a turn between graph calls, keep one in-flight HTTP request, coalesce concurrent misses and reserve part of each window. No per-visitor identifiers. |
+| A10 | Keep bounded SVG, load peer proofs on expansion | The [measurements](DISCOVERY.md) stay below the pilot threshold. A second renderer, streamed graph API, persistent database and background workers have no measured need here. |
+| A11 | Explicit hosted build mode | Embed the clean checkout’s Git SHA in both source links, verify bundled notices and reject unexpected output. Local development works without Git metadata. The [operator](TOOLFORGE.md) must still confirm public access to the matching source. |
 
 The [research record](RESEARCH.md) contains the official documentation used for compatibility and policy decisions. The pilot measures these choices only on the local setup.
 
 ## Safeguards and failure modes
 
-- A lifespan-scoped asynchronous client calls a fixed HTTPS endpoint. It never uses a user-supplied host, wiki token, browser cookies or forwarded IP. Outbound requests identify VikiAtlas and its repository. No visitor-specific limiting keys. The process allows 180 validated application reads and 90 upstream attempts per rolling minute with one loader and at most eight pending loaders. Cache hits bypass loader contention.
-- Cache up to 256 successful validated responses. Normalize keys by operation, term and search offset. TTL is 90 seconds for suggestions and 600 for graphs. Expired entries are removed on subsequent access. Coalesce identical requests by rechecking under a lock. A request to refresh may still return the same cached timestamp. Cached search terms can remain in process memory until eviction or exit.
-- Each provider operation gets at most three attempts with 1 and 2 second backoff for ordinary transient failures. Honor both Retry-After formats. Apply a shared cooldown of at least five seconds for pressure and maxlag. Long waits return a busy response. Six-second HTTPX timeouts and a 22-second overall loader deadline limit a stall. A canceled browser request can still finish upstream. Serial execution risks head-of-line blocking and the global limit can affect all visitors.
-- Treat Wikipedia text as untrusted. Render plain text in React with no HTML injection. Numeric page and revision IDs form wiki URLs. Copied links omit query parameters. Production headers restrict resources, framing, referrers and caching. Inline styles are permitted for dynamic layout. Frontend dependencies, photo and font are served locally. The source link must point to the served version before release.
+- A lifespan-scoped asynchronous client calls a fixed HTTPS endpoint. It never uses a user-supplied host, wiki token, browser cookies or forwarded IP. Outbound requests identify VikiAtlas and its repository. No visitor-specific limiting keys. The process allows 180 validated application reads and 90 upstream attempts per rolling minute with one active HTTP attempt. Each operation has ten reserved slots in both windows. The remaining capacity is shared. Up to eight distinct loaders may be pending, five per operation. Duplicates join an existing task. The serial gate covers HTTP attempts and cooldown updates, releasing during backoff. Cookies are cleared before each attempt. Cache hits bypass loader contention.
+- Cache up to 256 successful validated responses. Normalize keys by operation, term and search offset. TTL is 90 seconds for suggestions, 300 for discovery and 600 for graphs. Expired entries are removed on subsequent access. A request to refresh may still return the same cached timestamp. Cached search terms can remain in process memory until eviction or exit.
+- Each provider operation gets at most three attempts with 1 and 2 second backoff for ordinary transient failures. Honor both Retry-After formats. Apply a shared cooldown of at least five seconds for pressure and maxlag. Long waits return a busy response. Six-second HTTPX timeouts and a 22-second overall loader deadline limit a stall. A canceled browser request can still finish upstream. A single slow attempt, simultaneous pressure on all modules or provider cooldown can still affect all visitors.
+- Treat Wikipedia text as untrusted. Render plain text in React with no HTML injection. Use numeric page and revision IDs plus fixed-host, encoded query parameters for title checks. Copied links omit unrelated URL query parameters. Fragments can contain titles and filters. Production headers restrict resources, framing, referrers and caching. Inline styles are permitted for dynamic layout. Frontend dependencies, photo and font are served locally. The source link must point to the served version before release.
 - Disable access logs. No telemetry SDKs, tracking pixels, database passwords or environment bundle secrets. Dev-server logs and proxy behavior still require inspection before public use. URL fragments stay in browser history. The search API processes query text in GET URLs. Avoid raw URL logging on any layer. Users can delete bookmarks, clear tab history or remove local site data.
 - Display dated archived data only when explicitly available. The file is not merged with fresh results. A status dialog explains the sample and source. If the example becomes unsafe, suppressed or incorrectly attributed, replace or remove it and rebuild.
 

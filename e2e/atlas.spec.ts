@@ -15,10 +15,24 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('source link is available in the footer and help on small screens', async ({ page }) => {
+  await page.goto('/#/atlas')
+  const source = page.locator('footer a').filter({ hasText: 'Kaynak kodu' })
+  await expect(source).toBeVisible()
+  const sha = process.env.VIKIATLAS_EXPECT_REVISION
+  const url = 'https://github.com/ilkman/vikiatlas' + (sha ? '/tree/' + sha : '')
+  await expect(source).toHaveAttribute('href', url)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Yardım ve kaynaklar' }).click()
+  const link = page.getByRole('dialog').getByRole('link', { name: /Kaynak kodu/ })
+  await expect(link).toBeVisible()
+  await expect(link).toHaveAttribute('href', url)
+})
+
 test('filters and list match the directed graph and support keyboard selection', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/#/atlas')
   const nodes = page.locator('.dot-node')
   await expect(nodes).toHaveCount(capture.nodes.length - 1)
   await expect(page.locator('.totals')).toContainText(capture.edges.length + ' bağlantı')
@@ -60,7 +74,7 @@ test('search, whitespace change, pagination, keyboard and empty graph', async ({
         })
       : route.fallback(),
   )
-  await page.goto('/')
+  await page.goto('/#/atlas')
   await expect(page.locator('.hub')).toBeVisible()
   await page.keyboard.press('/')
   const box = page.getByRole('combobox')
@@ -79,7 +93,7 @@ test('search, whitespace change, pagination, keyboard and empty graph', async ({
 })
 
 test('theme, language, saved titles and history', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/atlas')
   await page.getByRole('button', { name: 'Kaydet', exact: true }).click()
   await page.getByRole('button', { name: 'Koyu tema' }).click()
   await page.getByRole('button', { name: /Arayüz dili/ }).click()
@@ -101,7 +115,7 @@ test('network failure displays the archived example, with mobile focus isolation
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/api/graph?**', (route) => route.abort())
-  await page.goto('/')
+  await page.goto('/#/atlas')
   await expect(page.locator('.status')).toContainText('Kayıtlı örnek')
   await page.locator('.mobile-title').click()
   await expect(page.getByRole('dialog')).toBeVisible()
@@ -113,7 +127,7 @@ test('network failure displays the archived example, with mobile focus isolation
 })
 
 test('automated accessibility scan in both themes', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/atlas')
   await expect(page.locator('.hub')).toBeVisible()
   for (const dark of [false, true]) {
     if (dark) await page.getByRole('button', { name: 'Koyu tema' }).click()

@@ -5,6 +5,7 @@ import math
 import time
 from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -12,8 +13,9 @@ from typing import Any
 import httpx
 
 API = "https://tr.wikipedia.org/w/api.php"
-USER_AGENT = "VikiAtlas/0.1 (https://github.com/ilkman/vikiatlas) httpx"
+USER_AGENT = "VikiAtlas/0.2 (https://github.com/ilkman/vikiatlas) httpx"
 type Payload = dict[str, Any]
+operation = ContextVar("operation", default="graph")
 
 
 class Problem(Exception):
@@ -26,7 +28,8 @@ def retry_seconds(value: str | None) -> int:
         return 0
     try:
         if value.isascii() and value.isdigit():
-            return int(value)
+            digits = value.lstrip("0") or "0"
+            return int(digits) if len(digits) <= 10 else 86400
         delta = parsedate_to_datetime(value) - datetime.now(UTC)
         return max(0, math.ceil(delta.total_seconds()))
     except TypeError, ValueError, OverflowError:
@@ -36,15 +39,27 @@ def retry_seconds(value: str | None) -> int:
 class Window:
     def __init__(self, maximum: int):
         self.maximum = maximum
-        self.calls: deque[float] = deque()
+        self.calls: deque[tuple[float, str]] = deque()
 
-    def take(self) -> None:
+    def prune(self) -> None:
         now = time.monotonic()
-        while self.calls and self.calls[0] <= now - 60:
+        while self.calls and self.calls[0][0] <= now - 60:
             self.calls.popleft()
-        if len(self.calls) >= self.maximum:
-            raise Problem(429, "busy", math.ceil(60 - (now - self.calls[0])))
-        self.calls.append(now)
+
+    def take(self, name: str) -> None:
+        self.prune()
+        # Reserve ten slots per other operation, sharing the remaining capacity.
+        used = [op for _, op in self.calls]
+        reserve = sum(
+            max(0, min(self.maximum // 3, 10) - used.count(op))
+            for op in ("search", "graph", "discover")
+            if op != name
+        )
+        if len(self.calls) >= self.maximum - reserve:
+            raise Problem(
+                429, "busy", max(1, math.ceil(60 - (time.monotonic() - self.calls[0][0])))
+            )
+        self.calls.append((time.monotonic(), name))
 
 
 class MediaWiki:
@@ -54,25 +69,31 @@ class MediaWiki:
         self.outbound = Window(90)
         self.cooldown = 0.0
         self.gate = asyncio.Lock()
-        self.pending = 0
+        self.pending: dict[tuple, asyncio.Task[Payload]] = {}
         self.cache: OrderedDict[tuple, tuple[float, Payload]] = OrderedDict()
 
     async def cached(self, key: tuple, ttl: int, load: Callable[[], Awaitable[Payload]]) -> Payload:
-        self.inbound.take()
-        # One loader at a time. Recheck after waiting so duplicate requests coalesce.
+        self.inbound.take(key[0])
         for k, (expiry, _) in list(self.cache.items()):
             if expiry <= time.monotonic():
                 del self.cache[k]
         if key in self.cache:
             self.cache.move_to_end(key)
             return self.cache[key][1]
-        if self.pending >= 8:
+        if key in self.pending:
+            return await asyncio.shield(self.pending[key])
+        if len(self.pending) >= 8 or sum(k[0] == key[0] for k in self.pending) >= 5:
             raise Problem(429, "busy", 5)
-        self.pending += 1
+        task = asyncio.create_task(self._load(key, ttl, load))
+        self.pending[key] = task
+        # A browser can leave before the shared request finishes.
+        task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+        return await asyncio.shield(task)
+
+    async def _load(self, key: tuple, ttl: int, load: Callable[[], Awaitable[Payload]]) -> Payload:
+        operation.set(key[0])
         try:
-            async with asyncio.timeout(22), self.gate:
-                if key in self.cache and self.cache[key][0] > time.monotonic():
-                    return self.cache[key][1]
+            async with asyncio.timeout(22):
                 data = await load()
                 self.cache[key] = (time.monotonic() + ttl, data)
                 if len(self.cache) > 256:
@@ -81,46 +102,59 @@ class MediaWiki:
         except TimeoutError as exc:
             raise Problem(504, "timeout") from exc
         finally:
-            self.pending -= 1
+            self.pending.pop(key, None)
 
     async def read(self, action: str = "query", **params: str | int) -> Payload:
         query = {"action": action, "format": "json", "formatversion": 2, "maxlag": 5, **params}
         for attempt in range(3):
-            remaining = self.cooldown - time.monotonic()
-            if remaining > 0:
-                raise Problem(503, "busy", math.ceil(remaining))
-            self.outbound.take()
-            retry = 0
-            try:
-                response = await self.client.get(
-                    API, params=query, headers={"User-Agent": USER_AGENT}
-                )
-                retry = retry_seconds(response.headers.get("retry-after"))
-                if response.status_code == 200:
-                    data = response.json()
-                    if not isinstance(data, dict):
-                        raise Problem(502, "upstream")
-                    code = data.get("error", {}).get("code")
-                    if not code and action in data:
-                        return data
-                    if code in {"missingtitle", "invalidtitle", "nosuchrevid"}:
-                        raise Problem(404, "missing")
-                    if code not in {"maxlag", "ratelimited", "readonly"}:
-                        raise Problem(502, "upstream")
-                    retry = max(5, retry)
-                elif response.status_code not in {429, 500, 502, 503, 504}:
-                    raise Problem(502, "upstream")
-                elif response.status_code in {429, 503}:
-                    retry = max(5, retry)
-            except httpx.TransportError:
-                pass
-            except (ValueError, AttributeError) as exc:
-                raise Problem(502, "upstream") from exc
-
-            delay = max(retry, 2**attempt)
-            if retry:
-                self.cooldown = time.monotonic() + delay
+            # Serialize attempts, not entire graphs or backoff sleeps.
+            async with self.gate:
+                data, delay = await self._attempt(query, action, attempt)
+            if data is not None:
+                return data
             if delay > 5 or attempt == 2:
                 raise Problem(503, "busy", delay)
             await asyncio.sleep(delay)
         raise AssertionError("unreachable")
+
+    async def _attempt(
+        self, query: Payload, action: str, attempt: int
+    ) -> tuple[Payload | None, int]:
+        remaining = self.cooldown - time.monotonic()
+        if remaining > 0:
+            raise Problem(503, "busy", math.ceil(remaining))
+        self.outbound.take(operation.get())
+        retry = 0
+        try:
+            self.client.cookies.clear()
+            response = await self.client.get(API, params=query, headers={"User-Agent": USER_AGENT})
+            retry = retry_seconds(response.headers.get("retry-after"))
+            if response.status_code == 200:
+                data = response.json()
+                if not isinstance(data, dict):
+                    raise Problem(502, "upstream")
+                code = data.get("error", {}).get("code")
+                if "warnings" in data:
+                    raise Problem(502, "upstream")
+                if not code and (
+                    action in data or (query.get("generator") and data.get("batchcomplete") is True)
+                ):
+                    return data, 0
+                if code in {"missingtitle", "invalidtitle", "nosuchrevid"}:
+                    raise Problem(404, "missing")
+                if code not in {"maxlag", "ratelimited", "readonly"}:
+                    raise Problem(502, "upstream")
+                retry = max(5, retry)
+            elif response.status_code not in {429, 500, 502, 503, 504}:
+                raise Problem(502, "upstream")
+            elif response.status_code in {429, 503}:
+                retry = max(5, retry)
+        except httpx.TransportError:
+            pass
+        except (ValueError, AttributeError) as exc:
+            raise Problem(502, "upstream") from exc
+
+        delay = max(retry, 2**attempt)
+        if retry:
+            self.cooldown = time.monotonic() + delay
+        return None, delay

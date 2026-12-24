@@ -13,7 +13,17 @@ import {
   X,
 } from 'lucide-react'
 import type { DirectedGraph } from 'graphology'
-import { articleUrl, photoUrl, relation, type GraphData, type Kind, type Neighbor } from './data'
+import {
+  articleUrl,
+  edgeUrl,
+  photoUrl,
+  relation,
+  type GraphData,
+  type Kind,
+  type Neighbor,
+  type Article,
+} from './data'
+import { atlasLink, discoveryLink, feed } from './routes'
 import type { Copy } from './i18n'
 import { Button } from './ui/button'
 
@@ -33,6 +43,29 @@ type Props = {
   nodes: Neighbor[]
   open: (title: string) => void
 }
+function EdgeProof({ a, b, t, graph }: { a: Article; b: Article; t: Copy; graph: DirectedGraph }) {
+  return (
+    <div className="edge-check">
+      {[
+        [a, b],
+        [b, a],
+      ].map(
+        ([from, to]) =>
+          graph.hasEdge(from.id, to.id) && (
+            <a
+              key={from.id}
+              target="_blank"
+              rel="noreferrer"
+              href={edgeUrl(from, to)}
+              title={t.evidenceLink}
+            >
+              {from.title} → {to.title} <ExternalLink size={11} />
+            </a>
+          ),
+      )}
+    </div>
+  )
+}
 
 export function ConnectionList({
   t,
@@ -42,11 +75,13 @@ export function ConnectionList({
   graph,
   peers,
 }: Props & { graph: DirectedGraph; peers: boolean }) {
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set())
   return (
     <section className="connection-list floating">
       <h2>
         {data.center.title} <span>{t.connections}</span>
       </h2>
+      {data.partial && <p className="caution">{t.uncertain}</p>}
       {!nodes.length && <p>{t.none}</p>}
       {nodes.map((node) => (
         <div key={node.id} className="list-row">
@@ -54,22 +89,45 @@ export function ConnectionList({
             <Direction kind={node.kind} t={t} />
             {node.title}
           </Button>
-          <span>{t[node.kind]}</span>
-          {peers && (
-            <details>
-              <summary>
-                {t.related} ({nodes.filter((n) => graph.areNeighbors(n.id, node.id)).length})
-              </summary>
-              {nodes
+          <span>
+            {t[node.kind]}
+            {data.lead_ids?.includes(node.id) && <small className="block">{t.lead}</small>}
+          </span>
+          <details
+            onToggle={(event) => {
+              const show = event.currentTarget.open
+              setExpanded((prev) => {
+                const next = new Set(prev)
+                if (show) next.add(node.id)
+                else next.delete(node.id)
+                return next
+              })
+            }}
+          >
+            <summary>
+              {t.evidence}
+              {peers &&
+                ' · ' +
+                  t.related +
+                  ' (' +
+                  nodes.filter((n) => graph.areNeighbors(n.id, node.id)).length +
+                  ')'}
+            </summary>
+            {expanded.has(node.id) && <EdgeProof a={data.center} b={node} {...{ t, graph }} />}
+            {expanded.has(node.id) &&
+              peers &&
+              nodes
                 .filter((n) => graph.areNeighbors(n.id, node.id))
                 .map((n) => (
-                  <Button key={n.id} onClick={() => open(n.title)}>
-                    <Direction kind={relation(graph, node.id, n.id)} t={t} />
-                    {n.title}
-                  </Button>
+                  <div key={n.id}>
+                    <Button onClick={() => open(n.title)}>
+                      <Direction kind={relation(graph, node.id, n.id)} t={t} />
+                      {n.title}
+                    </Button>
+                    <EdgeProof a={node} b={n} {...{ t, graph }} />
+                  </div>
                 ))}
-            </details>
-          )}
+          </details>
         </div>
       ))}
     </section>
@@ -116,7 +174,7 @@ export function Details({
   async function share() {
     const url = new URL(location.href)
     url.search = ''
-    url.hash = encodeURIComponent(page.title)
+    url.hash = atlasLink(page.title)
     try {
       await navigator.clipboard.writeText(url.href)
       setCopied(true)
@@ -174,6 +232,17 @@ export function Details({
               value={manual}
             />
           )}
+          {data.redirected_from && (
+            <p className="text-xs">
+              {t.via} · {data.redirected_from}
+            </p>
+          )}
+          {!!data.excluded_redirects && (
+            <p className="text-xs">
+              {t.skipped} · {data.excluded_redirects}
+            </p>
+          )}
+          {data.partial && <p className="caution">{t.uncertain}</p>}
           {data.extract && (
             <button
               className="extract"
@@ -188,6 +257,9 @@ export function Details({
           )}
           <a className="article-link" href={articleUrl(page)} target="_blank" rel="noreferrer">
             {t.open} <ExternalLink size={14} />
+          </a>
+          <a className="article-link" href={discoveryLink(feed('red', page.title))}>
+            {t.red} <ChevronRight size={14} />
           </a>
         </div>
       </div>

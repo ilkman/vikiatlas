@@ -1,14 +1,16 @@
 # Product requirements
 
-**VikiAtlas · Turkish Wikipedia · Foundation / local pilot**
+**VikiAtlas · Turkish Wikipedia · Contributor Discovery Center / local pilot**
 
 ## Outcome
 
-A contributor should be able to start with a familiar subject, identify a connected page worth reading, understand why the pages are connected, and check the evidence on Wikipedia. Over time, the same path should support choosing a maintenance task, coordinating with others and checking the outcome. The work belongs to the Wikimedia community. Editorial decisions and publication remain on the wiki.
+A contributor should be able to start with a familiar subject, identify a connected page worth reading, understand why the pages are connected, and check the evidence on Wikipedia. Editors can also start from a maintenance task and inspect a source before editing. Shared coordination and outcome tracking are future work. The work belongs to the Wikimedia community. Editorial decisions and publication remain on the wiki.
 
 The main product hypothesis is that understanding a small neighborhood before suggesting a task helps editors choose useful work. This has not been validated with Turkish contributors. The current build tests the data path and interaction model. It makes no claim to quantify content quality.
 
 ## People and tasks
+
+The table includes future use cases. F1–F7 and D1–D7 define the implemented scope. Patrol, shared lists and change tracking remain on the [roadmap](ROADMAP.md).
 
 | Person | Starting question | Successful handoff |
 | --- | --- | --- |
@@ -32,7 +34,21 @@ First audience is Turkish-speaking contributors using desktop keyboards, mobile 
 | F6 | Recover | On failed navigation keep the previous labeled graph and offer retry or return. For İstanbul only, allow a visibly archived example. Display partial status if verification is truncated. An isolated page has zero neighbors and navigation remains available. |
 | F7 | Operate in either language and theme | Turkish by default. Localized display dates, translated chrome, preserved article spelling, light/dark controls, responsive sheet and keyboard operation. Users can inspect the graph as text at narrow widths. |
 
-A connection means a page link recorded by MediaWiki. A mutual relationship counts as two directed links. Layout distance, color and size do not imply reliability, readership or editorial priority. A page missing from the sample is unknown. A lack of a reverse link in a partial result is inconclusive. The graph omits red links deliberately until absence can be classified correctly.
+A connection means a page link recorded by MediaWiki. A mutual relationship counts as two directed links. Layout distance, color and size do not imply reliability, readership or editorial priority. A page missing from the sample is unknown. A lack of a reverse link in a partial result is inconclusive. The graph excludes red links. Discovery checks exact missing titles separately.
+
+## Phase 2 acceptance
+
+| ID | Contributor outcome | Verification |
+| --- | --- | --- |
+| D1 | Start with real work | The Turkish home preview makes one feed request and no graph request. Navigate to discovery or the atlas, open old title links, and recover query filters through Back or a fragment URL. |
+| D2 | Find a task | Offer Ek kaynak gerekli, Kaynak belirt, Düzenle and Öksüz with phrase or direct category filters, plus a separate uncategorized report and red links from a chosen article. No empty result implies that no work exists. |
+| D3 | Check evidence | Every row identifies a trwiki article and revision, acquisition time, reason, current check and Wikipedia handoff. Preserve source spelling, avoid auto-edits and show non-notability guidance before red-link results. Distinguish stale, partial, busy, loading, empty and unavailable states. |
+| D4 | Avoid false certainty | Require current template evidence. Suppress conflicting backlinks, visible categories, incomplete negative checks, disambiguation and redirects in maintenance results. Missing targets need parser and direct current evidence. Keep one referring source explicit. |
+| D5 | Explore efficiently | Show at most 25 pages, preserve edge directions and filters across list and graph, expose lead-only selection, redirect and incomplete state. Defer peer details until expanded. No reads on view changes. |
+| D6 | Share infrastructure fairly | One cold read for maintenance or filters, up to three for red links and four for graph before retries. Protect operation capacity under contention. Keep the existing size and cached latency gates. |
+| D7 | Work across devices | Exercise keyboard, 320 px reflow, light and dark themes, both locales, stale refresh and current evidence links. Test without contacting Wikimedia by default. |
+
+The [audit](DISCOVERY.md) distinguishes local acceptance from public rollout. These are contributor-selected worklists. No individual recommendation, priority score or participant success rate is claimed.
 
 ### Example journey
 
@@ -40,7 +56,7 @@ Search for Ankara, choose the main article, toggle **Giden**, inspect an outgoin
 
 ## What comes after the pilot
 
-Priority reflects value hypotheses and dependency cost. The [roadmap](ROADMAP.md) defines promotion criteria.
+The initial public API lists cover a single source article or one bounded search. The table describes further coverage and verification work. Priority reflects value hypotheses and dependency cost. The [roadmap](ROADMAP.md) defines promotion criteria.
 
 | Priority | Capability | Required evidence or guardrail |
 | --- | --- | --- |
@@ -58,7 +74,7 @@ Additional opportunities include **link rescue** after a move, **source reuse di
 
 ## Experience and accessibility
 
-- The graph should own the largest surface. Keep search, filters, legend and camera controls within easy reach. Retain one article inspector and an equivalent list. On phones the inspector becomes a dismissible dialog.
+- In the atlas, the graph should own the largest surface. Keep search, filters, legend and camera controls within easy reach. Retain one article inspector and an equivalent list. On phones the inspector becomes a dismissible dialog.
 - Keep a stable visual grammar. Blue marks mutual links, teal marks outgoing links and amber marks incoming links. Include text labels and directional icons. Thin peer paths show adjacency. Give the central page visual priority and keep node positions deterministic for a fixed sample.
 - Target [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Ensure visible focus, meaningful labels, no dependence on color or dragging alone, reduced motion and keyboard access. Before a public pilot test screen readers, contrast, zoom and 320 px reflow manually. Automated scans alone cannot establish conformance.
 - Keep new strings in a typed locale dictionary. Format dates in the user's locale, expose machine timestamps in the API and distinguish source dates from last retrieval. Future right-to-left languages require a layout and bidirectional text review.
@@ -73,4 +89,4 @@ Additional opportunities include **link rescue** after a move, **source reuse di
 | Does it fit shared infrastructure? | Bounded requests, cached p95 below 100 ms locally, JS ≤160 kB gzip and CSS ≤20 kB gzip. | Reproducible local checks, then controlled measurements on authorized infrastructure. |
 | Are suggestions useful? | Before enabling recommendations, at least 40 of 50 independently checked suggestions per type are actionable, with zero severe safety findings. | Turkish maintainers review examples, report disagreements and false-positive causes. |
 
-These thresholds are proposed gates. No participant research or production telemetry has occurred. Anonymous access and source inspection stay free. No paid dependency, ads, third-party tracking, wiki writing, sanctions, automated moderation, identity linking or social ranking. The first release intentionally excludes accounts, private data, bulk indexing, continuous jobs and external notifications.
+These thresholds are proposed gates. No participant research or production telemetry has occurred. Anonymous access and source inspection stay free. No paid dependency, ads, third-party tracking, wiki writing, sanctions, automated moderation, identity linking or social ranking. The local pilot excludes accounts, private data, bulk indexing, continuous jobs and external notifications.

@@ -25,6 +25,7 @@ async def api():
 
     async def upstream(request):
         assert request.method == "GET"
+        assert "cookie" not in request.headers
         assert request.url.host == "tr.wikipedia.org"
         assert request.url.params["action"] in {"query", "parse"}
         assert request.url.params["maxlag"] == "5"
@@ -49,7 +50,7 @@ def page(n, title, **extra):
 
 
 def query(**data):
-    return {"query": data}
+    return {"batchcomplete": True, "query": data}
 
 
 async def test_health_and_privacy_headers(api):
@@ -101,7 +102,7 @@ async def test_moved_title_during_batch_is_not_cached(api):
     results.extend(
         [
             query(pages=[root]),
-            {"parse": {"links": []}},
+            {"parse": {"links": [], "pageid": 1, "revid": 1, "wikitext": ""}},
             {
                 **query(pages=[root, page(2, "B")]),
                 "continue": {"continue": "||", "plcontinue": "2|0|A"},
@@ -117,7 +118,9 @@ async def test_moved_title_during_batch_is_not_cached(api):
 async def test_bounded_partial_response(api):
     client, results, requests = api
     root = page(1, "A", lastrevid=1, linkshere=[page(2, "B")])
-    results.extend([query(pages=[root]), {"parse": {"links": []}}])
+    results.extend(
+        [query(pages=[root]), {"parse": {"links": [], "pageid": 1, "revid": 1, "wikitext": ""}}]
+    )
     for token in ["2|0|A", "2|0|B"]:
         results.append(
             {
@@ -139,12 +142,15 @@ async def test_bounded_verified_graph_and_continuation(api):
             query(pages=[root]),
             {
                 "parse": {
+                    "pageid": 1,
+                    "revid": 321,
+                    "wikitext": "[[A]] [[C]] [[Talk]] [[Missing]]",
                     "links": [
                         {"ns": 0, "exists": True, "title": "A"},
                         {"ns": 0, "exists": True, "title": "C"},
                         {"ns": 1, "exists": True, "title": "Talk"},
                         {"ns": 0, "title": "Missing"},
-                    ]
+                    ],
                 }
             },
             {
@@ -176,8 +182,8 @@ async def test_empty_and_non_article(api):
     client, results, requests = api
     results.extend(
         [
-            query(pages=[page(1, "A", lastrevid=9)]),
-            {"parse": {"links": []}},
+            query(pages=[page(1, "A", lastrevid=1)]),
+            {"parse": {"links": [], "pageid": 1, "revid": 1, "wikitext": ""}},
             query(pages=[{"ns": 0, "missing": True}]),
             query(pages=[page(2, "B", ns=1)]),
         ]
@@ -263,3 +269,269 @@ def test_limits_and_snapshot_integrity():
         (n, data.center.id) in data.edges or (data.center.id, n) in data.edges
         for n in ids - {data.center.id}
     )
+
+
+def tag(name):
+    return {"ns": 10, "title": "Şablon:" + name}
+
+
+async def test_tag_query_category_and_paging(api):
+    client, results, calls = api
+    cat = {"ns": 14, "title": "Kategori:İzmir"}
+    base = {"templates": [tag("Ek kaynak gerekli")], "lastrevid": 55, "categories": [cat]}
+    results.append(
+        {
+            **query(
+                pages=[
+                    page(1, "A", **base),
+                    page(2, "B", **base, redirect=True),
+                    page(3, "C", **base, pageprops={"disambiguation": ""}),
+                    page(4, "D", **{**base, "categories": []}),
+                    page(5, "E", **{**base, "templates": [tag("Düzenle")]}),
+                ]
+            ),
+            "continue": {"gsroffset": 12, "continue": "gsroffset||"},
+        }
+    )
+    url = "/api/discover?kind=citations&scope=category&q=izmir"
+    response = await client.get(url)
+    assert response.status_code == 200 and response.content == (await client.get(url)).content
+    data = response.json()
+    assert data["items"] == [{"page": {"id": 1, "title": "A"}, "revision": 55, "target": None}]
+    assert data["next_offset"] == 12 and data["source"] == "Şablon:Ek kaynak gerekli"
+    assert data["fetched_at"].endswith("Z") and data["project"] == "trwiki"
+    assert len(calls) == 1 and calls[0]["clcategories"] == cat["title"]
+    results.append({"batchcomplete": True})
+    assert (await client.get(url + "&offset=12")).json()["items"] == []
+    assert calls[-1]["gsroffset"] == "12"
+    results.append(query(pages=[]))
+    await client.get("/api/discover?kind=inline&scope=topic&q=ısparta")
+    assert calls[-1]["gsrsearch"] == '"Isparta" hastemplate:"Kaynak belirt"'
+
+
+@pytest.mark.parametrize("kind,field", [("orphan", "linkshere"), ("uncategorized", "categories")])
+async def test_negative_checks_require_complete_properties(api, kind, field):
+    client, results, _ = api
+    first = page(1, "A", lastrevid=55, templates=[tag("Öksüz")])
+    data = query(pages=[first, {**first, "pageid": 2, "title": "B", field: [{"title": "B"}]}])
+    url = "/api/discover?kind=" + kind
+    results.extend([data, {**data, "continue": {"continue": "x", "clcontinue": "1"}}])
+    assert [i["page"]["id"] for i in (await client.get(url)).json()["items"]] == [1]
+    result = (await client.get(url + "&offset=12")).json()
+    assert result["partial"] and not result["items"]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        "kind=red",
+        "kind=red&q=A&offset=12",
+        "kind=other",
+        "kind=inline&q=x",
+        "kind=orphan&scope=topic&q=incategory:Film",
+        "kind=uncategorized&scope=category&q=X",
+        "kind=citations&offset=84",
+        "kind=inline&scope=category&q=a%22b",
+    ],
+)
+async def test_invalid_discovery_never_reaches_provider(api, params):
+    client, _, calls = api
+    result = await client.get("/api/discover?" + params)
+    assert result.status_code == 422 and not calls
+
+
+def parsed(text, titles, exists=True):
+    return {
+        "parse": {
+            "pageid": 1,
+            "revid": 5,
+            "wikitext": text,
+            "links": [{"ns": 0, "title": t, "exists": exists} for t in titles],
+        }
+    }
+
+
+async def test_red_requires_current_missing_and_source_link(api):
+    client, results, calls = api
+    root = page(1, "A", lastrevid=5, length=123)
+    titles = ["B", "C", "D", "E", "F", "G"]
+    pages = [
+        dict(root, links=[{"ns": 0, "title": t} for t in titles[:-1]]),
+        page(2, "C", redirect=True),
+        page(3, "D"),
+        {"ns": 0, "title": "E", "invalid": True},
+        *[{"ns": 0, "title": t, "missing": True} for t in ("B", "G")],
+    ]
+    results.extend(
+        [
+            query(pages=[root]),
+            parsed(" ".join(f"[[{t}]]" for t in titles), titles, False),
+            query(pages=pages),
+        ]
+    )
+    data = (await client.get("/api/discover?kind=red&q=A")).json()
+    assert [i["target"] for i in data["items"]] == ["B"]
+    assert data["items"][0]["page"]["id"] == 1 and "redirects" not in calls[-1]
+    results.extend(
+        [query(pages=[root]), parsed("[[B]]", ["B"], False), query(pages=[dict(root, lastrevid=6)])]
+    )
+    assert (await client.get("/api/discover?kind=red&q=Other")).status_code == 502
+
+
+async def test_lead_prefilter_redirect_and_drift(api):
+    client, results, calls = api
+    root = page(1, "A", lastrevid=5)
+    lead = parsed(
+        "{{Infobox|[[B]]{{a}}}}<ref>[[C]]</ref>[[izmir|İ]] <!-- [[D]] --> [[Alias]]",
+        ["B", "C", "D", "İzmir", "Alias"],
+    )
+    results.extend(
+        [
+            query(pages=[root], redirects=[{"from": "X", "to": "A"}]),
+            lead,
+            query(
+                pages=[
+                    dict(root, links=[{"title": "İzmir"}, {"title": "Alias"}]),
+                    page(2, "İzmir"),
+                    page(3, "Alias", redirect=True),
+                ]
+            ),
+        ]
+    )
+    data = (await client.get("/api/graph?title=X")).json()
+    assert data["edges"] == [[1, 2]] and data["lead_ids"] == [2]
+    assert data["redirected_from"] == "X" and data["excluded_redirects"] == 1
+    assert calls[-1]["pltitles"] == "A|İzmir|Alias"
+    results.extend([query(pages=[root]), lead, query(pages=[dict(root, lastrevid=6)])])
+    assert (await client.get("/api/graph?title=A")).status_code == 502
+
+
+async def test_budget_reserve_and_cache(api):
+    client, results, calls = api
+    results.extend([query(prefixsearch=[]), query(pages=[]), query(pages=[])])
+    wiki = app.state.wiki
+    for _ in range(70):
+        wiki.outbound.take("graph")
+    assert (await client.get("/api/graph?title=A")).status_code == 429
+    assert (await client.get("/api/search?q=B")).status_code == 200
+    assert (await client.get("/api/discover?kind=cleanup")).status_code == 200
+    assert (await client.get("/api/discover?kind=cleanup")).status_code == 200
+    assert len(calls) == 2 and len(wiki.outbound.calls) == 72
+
+
+async def test_fair_interleave_and_duplicate_join():
+    order = []
+    entered = asyncio.Event()
+    release = asyncio.Event()
+
+    async def upstream(request):
+        name = request.url.params["titles"]
+        order.append(name)
+        if name == "A":
+            entered.set()
+            await release.wait()
+        return httpx.Response(200, json=query(pages=[]))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+        wiki = MediaWiki(client)
+
+        async def graph():
+            await wiki.read(titles="A")
+            return await wiki.read(titles="B")
+
+        running = asyncio.create_task(wiki.cached(("graph", "A"), 30, graph))
+        await entered.wait()
+        duplicate = asyncio.create_task(wiki.cached(("graph", "A"), 30, graph))
+        other = asyncio.create_task(wiki.cached(("search", "C"), 30, lambda: wiki.read(titles="C")))
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        release.set()
+        await asyncio.gather(running, duplicate, other)
+        assert order == ["A", "C", "B"]
+
+
+async def test_malformed_negative_evidence_and_incomplete_batches(api):
+    client, results, _ = api
+    root = page(1, "A", lastrevid=5, templates=[tag("Öksüz")])
+    results.extend(
+        [
+            query(pages=[dict(root, linkshere=None)]),
+            query(pages=[dict(root, categories={})]),
+            {"query": {"pages": [root]}},
+        ]
+    )
+    for kind in ("orphan", "uncategorized"):
+        assert (await client.get("/api/discover?kind=" + kind)).status_code == 502
+    data = (await client.get("/api/discover?kind=orphan")).json()
+    assert data["partial"] and not data["items"]
+
+
+async def test_reservations_cookies_and_unicode(api):
+    client, results, calls = api
+    results.extend(
+        [
+            httpx.Response(200, json=query(prefixsearch=[]), headers={"Set-Cookie": "x=1"}),
+            query(pages=[]),
+            httpx.Response(429, headers={"Retry-After": "9" * 400}),
+        ]
+    )
+    wiki = app.state.wiki
+    await client.get("/api/search?q=B")
+    for _ in range(159):
+        wiki.inbound.take("search")
+    assert (await client.get("/api/search?q=B")).status_code == 429
+    assert (
+        await client.get("/api/discover?kind=inline&scope=topic&q=I\u0307zmir")
+    ).status_code == 200
+    assert "İzmir" in calls[-1]["gsrsearch"]
+    assert (await client.get("/api/graph?title=A")).status_code == 503
+
+
+async def test_neighbor_revision_drift(api):
+    client, results, _ = api
+    root = page(1, "A", lastrevid=5)
+    results.extend(
+        [
+            query(pages=[root]),
+            parsed("[[B]]", ["B"]),
+            {
+                **query(pages=[root, page(2, "B", lastrevid=6, links=[{"title": "A"}])]),
+                "continue": {"continue": "x", "plcontinue": "2|0|A"},
+            },
+            query(pages=[page(2, "B", lastrevid=7)]),
+        ]
+    )
+    assert (await client.get("/api/graph?title=A")).status_code == 502
+
+
+async def test_red_limits_and_disambiguation(api):
+    client, results, calls = api
+    root = page(1, "A", lastrevid=5, length=123)
+    titles = [f"Name {i}" for i in range(17)]
+    links = [{"ns": 0, "title": t} for t in titles[:12]]
+    results.extend(
+        [
+            query(pages=[dict(root, length=512_001)]),
+            query(pages=[dict(root, pageprops={"disambiguation": ""})]),
+            query(pages=[root]),
+            parsed(" ".join(f"[[{t}]]" for t in titles), titles, False),
+            query(pages=[dict(root, links=links), *[dict(p, missing=True) for p in links]]),
+        ]
+    )
+    url = "/api/discover?kind=red&q=A"
+    assert (await client.get(url)).json() == {"error": "large"}
+    assert (await client.get(url)).status_code == 422
+    data = (await client.get(url)).json()
+    assert data["partial"] and len(data["items"]) == 12
+    assert len(calls) == 5 and calls[-1]["pltitles"] == "|".join(titles[:12])
+
+
+async def test_generator_warning_not_cached(api):
+    client, results, calls = api
+    results.extend(
+        [{**query(pages=[]), "warnings": {"main": "Unsupported filter"}}, query(pages=[])]
+    )
+    url = "/api/discover?kind=cleanup"
+    assert (await client.get(url)).status_code == 502
+    assert (await client.get(url)).json()["items"] == [] and len(calls) == 2
+    assert retry_seconds("0000000000001") == 1

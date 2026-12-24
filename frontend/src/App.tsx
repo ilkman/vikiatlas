@@ -9,9 +9,11 @@ import {
   Compass,
   Globe2,
   History,
+  House,
   List,
   LoaderCircle,
   Moon,
+  NotebookPen,
   PanelRightOpen,
   RefreshCw,
   SlidersHorizontal,
@@ -36,6 +38,9 @@ import { type Language, translations } from './i18n'
 import { useArticle } from './useArticle'
 import { Search } from './Search'
 import { Button } from './ui/button'
+import { Workspace } from './Discovery'
+import { atlasLink, discoveryLink, feed, useRoute } from './routes'
+import { useExpired } from './useDiscovery'
 
 type Modal = 'saved' | 'history' | 'help'
 const narrowScreen = matchMedia('(max-width: 800px)')
@@ -46,7 +51,11 @@ export function App() {
   const [modal, setModal] = useState<Modal>()
   const [saved, setSaved] = useState(readBookmarks)
   const [warning, setWarning] = useState(false)
-  const { state, loading, error, navigate, retry, history, clear } = useArticle()
+  const route = useRoute()
+  const exploring = route.module === 'explore'
+  const { state, loading, error, navigate, retry, history, clear } = useArticle(
+    exploring ? route.title : undefined,
+  )
   const t = translations[lang]
   const [list, setList] = useState(false)
   const [mobile, setMobile] = useState(narrowScreen.matches)
@@ -61,12 +70,19 @@ export function App() {
   }, [])
   const [enabled, setEnabled] = useState<Kind[]>([...kinds])
   const [peers, setPeers] = useState(true)
+  const [leadOnly, setLeadOnly] = useState(false)
   const [focus, setFocus] = useState<number | null>(null)
-  const data = state?.data
+  const data = exploring ? state?.data : undefined
+  const expired = useExpired(data?.fetched_at, 10) && !state?.snapshot
   const net = useMemo(() => data && model(data), [data])
   const nodes = useMemo(
-    () => net?.neighbors.filter((n) => enabled.includes(n.kind)) ?? [],
-    [net, enabled],
+    () =>
+      net?.neighbors.filter(
+        (n) =>
+          enabled.includes(n.kind) &&
+          (!leadOnly || !data?.lead_ids || data.lead_ids.includes(n.id)),
+      ) ?? [],
+    [net, enabled, leadOnly, data],
   )
   const ids = new Set([data?.center.id, ...nodes.map((node) => node.id)])
   const edges =
@@ -101,8 +117,18 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = lang
     document.documentElement.classList.toggle('dark', dark)
-    document.title = (data ? data.center.title + ' · ' : '') + 'VikiAtlas'
-  }, [lang, dark, data])
+    document.title = (data ? data.center.title : t[route.module]) + ' · VikiAtlas'
+  }, [lang, dark, data, t, route.module])
+  useEffect(() => {
+    setFocus(null)
+    setModal(undefined)
+    if (narrowScreen.matches) setExpanded(true)
+    const main = document.querySelector('main')
+    if (main) {
+      main.scrollTop = 0
+      main.focus({ preventScroll: true })
+    }
+  }, [route])
 
   const details = data && (
     <Details
@@ -126,34 +152,46 @@ export function App() {
   return (
     <div className="app">
       <header>
-        <button className="brand" onClick={() => open(HOME)} aria-label={'VikiAtlas · ' + t.home}>
+        <a className="brand" href="#/" aria-label={'VikiAtlas · ' + t.home}>
           <img src="/mark.svg" alt="" />
           VikiAtlas
-        </button>
+        </a>
         <nav>
-          <button
-            className="current"
-            aria-current="page"
-            onClick={() => {
-              setList(false)
-              setExpanded(mobile)
-              setEnabled([...kinds])
-              setPeers(true)
-            }}
-          >
-            <Compass />
-            {t.explore}
-          </button>
-          <button aria-label={t.saved} onClick={() => setModal('saved')}>
-            <Bookmark />
-            <span>{t.saved}</span>
-          </button>
-          <button aria-label={t.history} onClick={() => setModal('history')}>
-            <History />
-            <span>{t.history}</span>
-          </button>
+          {(
+            [
+              ['home', House, '#/'],
+              ['discover', NotebookPen, discoveryLink()],
+              ['explore', Compass, atlasLink(state?.data.center.title)],
+            ] as const
+          ).map(([name, Icon, url]) => (
+            <a
+              key={name}
+              href={url}
+              className={route.module === name ? 'current' : ''}
+              aria-current={route.module === name ? 'page' : undefined}
+            >
+              <Icon size={17} />
+              {t[name]}
+            </a>
+          ))}
         </nav>
         <div className="utilities">
+          <Button
+            size="icon"
+            title={t.saved}
+            aria-label={t.saved}
+            onClick={() => setModal('saved')}
+          >
+            <Bookmark />
+          </Button>
+          <Button
+            size="icon"
+            title={t.history}
+            aria-label={t.history}
+            onClick={() => setModal('history')}
+          >
+            <History />
+          </Button>
           <Popover.Root>
             <Popover.Trigger asChild>
               <Button
@@ -200,185 +238,223 @@ export function App() {
           </Button>
         </div>
       </header>
-      <main className={expanded ? 'expanded' : ''}>
-        <section className="stage" aria-label={t.explore}>
-          <div className="toolbar">
-            <Search t={t} lang={lang} open={open} />
-            <Popover.Root>
-              <Popover.Trigger asChild>
-                <Button
-                  className="filter floating"
-                  aria-label={t.filter}
-                  aria-pressed={enabled.length < 3 || !peers}
-                >
-                  <SlidersHorizontal size={17} />
-                  <span>{t.filter}</span>
-                </Button>
-              </Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Content
-                  sideOffset={9}
-                  collisionPadding={14}
-                  className="menu filters floating"
-                >
-                  <strong>{t.filters}</strong>
-                  {kinds.map((k) => (
-                    <label key={k}>
-                      <input
-                        type="checkbox"
-                        checked={enabled.includes(k)}
-                        onChange={() => filter(k)}
-                      />
-                      {t[k]}
-                    </label>
-                  ))}
-                  <label>
-                    <input type="checkbox" checked={peers} onChange={() => setPeers(!peers)} />
-                    {t.peers}
-                  </label>
+      {!exploring ? (
+        <Workspace
+          {...{
+            t,
+            lang,
+            open,
+            toggle,
+            bookmarks,
+            home: route.module === 'home',
+            selection: route.module === 'discover' ? route : feed('citations'),
+          }}
+        />
+      ) : (
+        <main className={expanded ? 'expanded' : ''} tabIndex={-1}>
+          <section className="stage" aria-label={t.explore}>
+            <div className="toolbar">
+              <Search t={t} lang={lang} open={open} />
+              <Popover.Root>
+                <Popover.Trigger asChild>
                   <Button
-                    size="sm"
-                    onClick={() => {
-                      setEnabled([...kinds])
-                      setPeers(true)
-                    }}
+                    className="filter floating"
+                    aria-label={t.filter}
+                    aria-pressed={enabled.length < 3 || !peers || (leadOnly && !!data?.lead_ids)}
                   >
-                    {t.reset}
+                    <SlidersHorizontal size={17} />
+                    <span>{t.filter}</span>
                   </Button>
-                </Popover.Content>
-              </Popover.Portal>
-            </Popover.Root>
-            <div className="switch floating" role="group" aria-label={t.view}>
-              <Button
-                size="sm"
-                aria-pressed={!list}
-                aria-label={t.graph}
-                onClick={() => setList(false)}
-              >
-                <Waypoints size={17} />
-                <span>{t.graph}</span>
-              </Button>
-              <Button
-                size="sm"
-                aria-pressed={list}
-                aria-label={t.list}
-                onClick={() => setList(true)}
-              >
-                <List size={17} />
-                <span>{t.list}</span>
-              </Button>
-            </div>
-            {expanded && (
-              <Button
-                className="floating panel-open"
-                size="icon"
-                aria-label={t.details}
-                title={t.details}
-                onClick={() => setExpanded(false)}
-              >
-                <PanelRightOpen size={18} />
-              </Button>
-            )}
-          </div>
-          {data && net && (
-            <>
-              {list ? (
-                <ConnectionList {...{ t, data, open, nodes, graph: net.graph, peers }} />
-              ) : (
-                <Graph
-                  key={data.center.id}
-                  {...{
-                    t,
-                    nodes,
-                    edges,
-                    center: data.center,
-                    onOpen: open,
-                    expanded,
-                    onExpand: () => setExpanded(!expanded),
-                    focus,
-                    onFocus: setFocus,
-                  }}
-                />
-              )}
-              <div className="legend floating" aria-label={t.filters} role="group">
-                {kinds.map((k) => (
-                  <button
-                    className={k}
-                    key={k}
-                    onClick={() => filter(k)}
-                    aria-pressed={enabled.includes(k)}
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content
+                    sideOffset={9}
+                    collisionPadding={14}
+                    className="menu filters floating"
                   >
-                    <i />
-                    {t[k]}
-                  </button>
-                ))}
+                    <strong>{t.filters}</strong>
+                    {kinds.map((k) => (
+                      <label key={k}>
+                        <input
+                          type="checkbox"
+                          checked={enabled.includes(k)}
+                          onChange={() => filter(k)}
+                        />
+                        {t[k]}
+                      </label>
+                    ))}
+                    <label>
+                      <input type="checkbox" checked={peers} onChange={() => setPeers(!peers)} />
+                      {t.peers}
+                    </label>
+                    {data?.lead_ids && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={leadOnly}
+                          onChange={() => setLeadOnly(!leadOnly)}
+                        />
+                        {t.leadOnly}
+                      </label>
+                    )}
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEnabled([...kinds])
+                        setPeers(true)
+                        setLeadOnly(false)
+                      }}
+                    >
+                      {t.reset}
+                    </Button>
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+              <div className="switch floating" role="group" aria-label={t.view}>
+                <Button
+                  size="sm"
+                  aria-pressed={!list}
+                  aria-label={t.graph}
+                  onClick={() => setList(false)}
+                >
+                  <Waypoints size={17} />
+                  <span>{t.graph}</span>
+                </Button>
+                <Button
+                  size="sm"
+                  aria-pressed={list}
+                  aria-label={t.list}
+                  onClick={() => setList(true)}
+                >
+                  <List size={17} />
+                  <span>{t.list}</span>
+                </Button>
               </div>
-              {!list && !nodes.length && <div className="no-links floating">{t.none}</div>}
-            </>
-          )}
-          {loading && (
-            <div className="notice floating" role="status">
-              <LoaderCircle size={16} className="animate-spin" />
-              {t.loading}
-            </div>
-          )}
-          {(error || warning) && (
-            <div className="notice floating" role="alert">
-              {warning ? t.storageError : error && t[error]}
-              {error && (
-                <Button size="sm" onClick={retry}>
-                  {t.retry}
-                </Button>
-              )}
-              {error && (
-                <Button size="sm" onClick={() => open(data?.center.title ?? HOME)}>
-                  {data?.center.title ?? t.home}
-                </Button>
-              )}
-              {warning && (
-                <Button size="icon" aria-label={t.close} onClick={() => setWarning(false)}>
-                  <X size={16} />
+              {expanded && (
+                <Button
+                  className="floating panel-open"
+                  size="icon"
+                  aria-label={t.details}
+                  title={t.details}
+                  onClick={() => setExpanded(false)}
+                >
+                  <PanelRightOpen size={18} />
                 </Button>
               )}
             </div>
+            {data && net && (
+              <>
+                {list ? (
+                  <ConnectionList {...{ t, data, open, nodes, graph: net.graph, peers }} />
+                ) : (
+                  <Graph
+                    key={data.center.id}
+                    {...{
+                      t,
+                      nodes,
+                      edges,
+                      center: data.center,
+                      onOpen: open,
+                      expanded,
+                      onExpand: () => setExpanded(!expanded),
+                      focus,
+                      onFocus: setFocus,
+                    }}
+                  />
+                )}
+                <div className="legend floating" aria-label={t.filters} role="group">
+                  {kinds.map((k) => (
+                    <button
+                      className={k}
+                      key={k}
+                      onClick={() => filter(k)}
+                      aria-pressed={enabled.includes(k)}
+                    >
+                      <i />
+                      {t[k]}
+                    </button>
+                  ))}
+                </div>
+                {!list && !nodes.length && <div className="no-links floating">{t.none}</div>}
+              </>
+            )}
+            {loading && (
+              <div className="notice floating" role="status">
+                <LoaderCircle size={16} className="animate-spin" />
+                {t.loading}
+              </div>
+            )}
+            {(error || warning) && (
+              <div className="notice floating" role="alert">
+                {warning ? t.storageError : error && t[error]}
+                {error && (
+                  <Button size="sm" onClick={retry}>
+                    {t.retry}
+                  </Button>
+                )}
+                {error && (
+                  <Button size="sm" onClick={() => open(data?.center.title ?? HOME)}>
+                    {data?.center.title ?? HOME}
+                  </Button>
+                )}
+                {warning && (
+                  <Button size="icon" aria-label={t.close} onClick={() => setWarning(false)}>
+                    <X size={16} />
+                  </Button>
+                )}
+              </div>
+            )}
+          </section>
+          {data && mobile && (
+            <Dialog.Root
+              open={!expanded}
+              onOpenChange={(v) => {
+                setExpanded(!v)
+                setFocus(null)
+              }}
+            >
+              <Dialog.Trigger asChild>
+                <button className="mobile-title floating">
+                  {data.center.title}
+                  <PanelRightOpen size={16} />
+                </button>
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="overlay" />
+                <Dialog.Content className="sheet" aria-describedby={undefined}>
+                  <Dialog.Title className="sr-only">{t.details}</Dialog.Title>
+                  {details}
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
           )}
-        </section>
-        {data && mobile && (
-          <Dialog.Root
-            open={!expanded}
-            onOpenChange={(v) => {
-              setExpanded(!v)
-              setFocus(null)
-            }}
-          >
-            <Dialog.Trigger asChild>
-              <button className="mobile-title floating">
-                {data.center.title}
-                <PanelRightOpen size={16} />
-              </button>
-            </Dialog.Trigger>
-            <Dialog.Portal>
-              <Dialog.Overlay className="overlay" />
-              <Dialog.Content className="sheet" aria-describedby={undefined}>
-                <Dialog.Title className="sr-only">{t.details}</Dialog.Title>
-                {details}
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
-        )}
-        {!mobile && !expanded && details}
-      </main>
+          {!mobile && !expanded && details}
+        </main>
+      )}
       <footer>
+        {!exploring && (
+          <button className="status" onClick={() => setModal('help')}>
+            {t.data} · {t.help}
+          </button>
+        )}
+        {!exploring && warning && (
+          <div className="notice floating" role="alert">
+            {t.storageError}
+            <Button aria-label={t.close} size="icon" onClick={() => setWarning(false)}>
+              <X size={15} />
+            </Button>
+          </div>
+        )}
         {data && (
           <>
             <button
               className={'status' + (data.partial ? ' partial' : '')}
               data-partial={t.partial}
               onClick={() => setModal('help')}
-              title={state.snapshot ? t.stale : t.status}
+              title={state?.snapshot ? t.stale : expired ? t.expired : t.status}
             >
-              <i className={state.snapshot ? 'archived' : ''} />
-              <strong>{state.snapshot ? t.captured : t.data}</strong>
+              <i className={state?.snapshot || expired ? 'archived' : ''} />
+              <strong>{state?.snapshot ? t.captured : expired ? t.expired : t.data}</strong>
               <span>
                 {data.partial ? t.partial : t.fetched} · {timestamp(data.fetched_at, lang)}
               </span>
@@ -393,7 +469,11 @@ export function App() {
             >
               <RefreshCw size={13} />
             </Button>
-            <button className="totals" onClick={() => setModal('help')} title={t.method}>
+            <button
+              className="totals"
+              onClick={() => setModal('help')}
+              title={state?.snapshot ? t.archiveMethod : t.method}
+            >
               <span>{t.sample} · </span>
               {ids.size} {t.articles} <b>·</b> {edges.length} {t.links}
             </button>
@@ -426,15 +506,20 @@ export function App() {
                 <h3>{t.how}</h3>
                 <p>{t.intro}</p>
                 <p>{t.meaning}</p>
-                <p>{t.method}</p>
+                <p>{state?.snapshot && exploring ? t.archiveMethod : t.method}</p>
                 <h3>{t.privacy}</h3>
                 <p>
                   {t.policy} {t.browser}
                 </p>
-                {data?.partial && <p>{t.partial}</p>}
+                <p>{t.discoveryHelp}</p>
+                {data?.partial && (
+                  <p>
+                    {t.partial} · {t.uncertain}
+                  </p>
+                )}
                 {data && (
                   <p>
-                    {state.snapshot ? t.stale : t.data} · {timestamp(data.fetched_at, lang)}
+                    {state?.snapshot ? t.stale : t.data} · {timestamp(data.fetched_at, lang)}
                     <br />
                     {t.excerpt} ·{' '}
                     <a

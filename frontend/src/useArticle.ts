@@ -1,22 +1,19 @@
 import { useEffect, useState } from 'react'
-import { failure, fetchData, hashTitle, HOME, type Article, type GraphData } from './data'
+import { failure, fetchData, HOME, type Article, type GraphData } from './data'
+import { atlasLink } from './routes'
 import type { Copy } from './i18n'
 
 type State = { data: GraphData; snapshot: boolean }
 
-export function useArticle() {
-  const [title, setTitle] = useState(hashTitle)
+export function useArticle(title?: string) {
   const [version, setVersion] = useState(0)
   const [state, setState] = useState<State>()
   const [error, setError] = useState<keyof Copy>()
   const [loading, setLoading] = useState(true)
   const [history, setHistory] = useState<Article[]>([])
   useEffect(() => {
-    const navigate = () => setTitle(hashTitle())
-    window.addEventListener('hashchange', navigate)
-    return () => window.removeEventListener('hashchange', navigate)
-  }, [])
-  useEffect(() => {
+    if (!title) return
+    const requested = title
     const controller = new AbortController()
     const signal = controller.signal
     setLoading(true)
@@ -26,7 +23,10 @@ export function useArticle() {
         let data: GraphData
         let snapshot = false
         try {
-          data = await fetchData<GraphData>('/api/graph?' + new URLSearchParams({ title }), signal)
+          data = await fetchData<GraphData>(
+            '/api/graph?' + new URLSearchParams({ title: requested }),
+            signal,
+          )
         } catch (e) {
           if (signal.aborted || title !== HOME) throw e
           data = await fetchData<GraphData>('/data/istanbul.json', signal)
@@ -49,7 +49,7 @@ export function useArticle() {
   const retry = () => setVersion((v) => v + 1)
   function navigate(name: string) {
     if (name === title) retry()
-    else location.hash = encodeURIComponent(name)
+    else location.hash = atlasLink(name)
   }
   return { state, loading, error, retry, navigate, history, clear: () => setHistory([]) }
 }

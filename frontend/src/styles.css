@@ -98,7 +98,7 @@ button[aria-pressed='true']:not(.legend button) {
 header,
 footer,
 nav,
-nav button,
+nav a,
 .utilities,
 .brand,
 .toolbar,
@@ -144,7 +144,7 @@ nav {
   height: 100%;
   gap: clamp(20px, 2.45vw, 45px);
 }
-nav button {
+nav a {
   height: 100%;
   font-weight: 540;
   font-size: 14px;
@@ -152,13 +152,13 @@ nav button {
   position: relative;
   letter-spacing: -0.015em;
 }
-nav button:hover,
+nav a:hover,
 nav .current,
 .status:hover,
 footer a:hover {
   color: var(--accent);
 }
-nav button svg {
+nav a svg {
   width: 18px;
 }
 nav .current {
@@ -858,7 +858,7 @@ footer a {
   .utilities {
     gap: 0;
   }
-  nav button span {
+  nav a span {
     display: none;
   }
   .status span {
@@ -1028,7 +1028,7 @@ footer a {
     gap: 0;
     margin-left: auto;
   }
-  nav button,
+  nav a,
   .utilities button,
   .utilities .language {
     width: 34px;
@@ -1036,7 +1036,6 @@ footer a {
     justify-content: center;
     padding: 0;
   }
-  nav .current,
   .language span,
   .language svg:last-child {
     display: none;

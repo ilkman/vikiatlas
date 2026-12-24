@@ -24,7 +24,11 @@ export function Search({
   const active = visible && !!query
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
-      if (e.key === '/' && e.target !== input.current && !document.querySelector('[role=dialog]')) {
+      if (
+        e.key === '/' &&
+        !(e.target instanceof HTMLInputElement) &&
+        !document.querySelector('[role=dialog]')
+      ) {
         e.preventDefault()
         input.current?.focus()
       }
