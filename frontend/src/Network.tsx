@@ -1,9 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { Communities, World } from './World'
+import { type Camera, type Landmark } from './landscape'
+import { worldCopy } from './worldCopy'
 import { ArrowRight, ChevronRight, Layers, Search, Waypoints } from 'lucide-react'
 import { kinds, repository, revisionUrl, timestamp, articleUrl, type Kind } from './data'
 import type { Copy, Language } from './i18n'
 import { feed, discoveryLink, atlasLink } from './routes'
-import { link, request, type RequestParams, type Result } from './networkData'
+import {
+  fetchNetwork,
+  link,
+  request,
+  type Page,
+  type RequestParams,
+  type Result,
+} from './networkData'
 import { networkCopy } from './networkCopy'
 import { NetworkMap, type Dot } from './NetworkMap'
 import { useNetwork } from './useNetwork'
@@ -18,16 +28,66 @@ function Lookup({
   version,
   from,
   q,
+  locate,
 }: {
   label: string
   button: string
   version?: string
   from?: number
   q?: string
+  locate?: (id: number) => void
 }) {
+  const [term, type] = useState('')
+  const [hits, show] = useState<Page[]>([])
+  useEffect(() => {
+    if (!version || !term.trim() || from) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      fetchNetwork(
+        new URLSearchParams({ view: 'search', q: term.trim(), limit: '8', version }),
+        controller.signal,
+      )
+        .then((result) => {
+          if (!controller.signal.aborted)
+            show(
+              result.items?.filter((p, i, rows) => rows.findIndex((r) => r.id === p.id) === i) ??
+                [],
+            )
+        })
+        .catch(() => {
+          /* The full search form still handles errors and retry. */
+        })
+    }, 300)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [term, version, from])
+  function dismiss() {
+    type('')
+    show([])
+  }
   return (
     <form
       className="network-search"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) dismiss()
+      }}
+      onKeyDown={(e) => {
+        const input = e.currentTarget.querySelector('input')!
+        if (e.key === 'Escape') {
+          dismiss()
+          input.focus()
+        }
+        if (hits.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+          e.preventDefault()
+          const links = Array.from(e.currentTarget.querySelectorAll('a'))
+          const i = links.findIndex((a) => a === e.target)
+          if (e.key === 'ArrowDown') links[(i + 1) % links.length].focus()
+          else if (i === 0) input.focus()
+          else links[i < 0 ? links.length - 1 : i - 1].focus()
+        }
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         const term = String(new FormData(e.currentTarget).get('q')).trim()
@@ -39,6 +99,11 @@ function Lookup({
         aria-label={label}
         placeholder={label}
         name="q"
+        autoComplete="off"
+        onChange={(e) => {
+          show([])
+          type(e.target.value)
+        }}
         defaultValue={q}
         required
         maxLength={255}
@@ -46,6 +111,24 @@ function Lookup({
       <Button size="sm" variant="default">
         {button}
       </Button>
+      {!!hits.length && (
+        <div className="net-hits floating">
+          {hits.map((p) => (
+            <a
+              key={p.id}
+              href={link({ view: 'article', id: p.id, version })}
+              onClick={() => {
+                locate?.(p.id)
+                dismiss()
+              }}
+            >
+              <strong lang="tr">{p.title}</strong>
+              {p.matched !== p.title && <small>{p.matched}</small>}
+              <ArrowRight size={15} />
+            </a>
+          ))}
+        </div>
+      )}
     </form>
   )
 }
@@ -54,7 +137,19 @@ export default function Network(props: Props) {
   const { lang, t, params } = props
   const { data, error, retry } = useNetwork(params)
   const c = networkCopy[lang]
-  const [list, setList] = useState(() => matchMedia('(max-width: 620px)').matches)
+  const memory = useRef<Record<string, Camera>>({})
+  const [articleMode, setArticleMode] = useState<string>()
+  const [overviewMode, setOverviewMode] = useState<string>()
+  const [visit, revisit] = useState(0)
+  function locate(id: number) {
+    // Explicit search should recenter even after panning away on an earlier visit.
+    for (const address of Object.keys(memory.current)) {
+      if (address.endsWith(':' + id)) delete memory.current[address]
+    }
+    setArticleMode(undefined)
+    if (params.get('view') === 'article' && params.get('id') === String(id)) revisit((n) => n + 1)
+  }
+  const overview = !params.has('view') || params.get('view') === 'overview'
   const message =
     error === 'offline' || error === 'replaced'
       ? c[error]
@@ -79,6 +174,7 @@ export default function Network(props: Props) {
           <Lookup
             key={params.toString()}
             label={c.search}
+            locate={locate}
             button={c.find}
             version={data?.meta.version}
             q={params.has('id') ? '' : params.get('q') || ''}
@@ -102,9 +198,20 @@ export default function Network(props: Props) {
             <Button onClick={retry}>{t.retry}</Button>
           </section>
         ) : !data ? (
-          <p role="status">{t.loading}</p>
+          <p role="status" className="feed-state">
+            <Layers size={18} />
+            {t.loading}
+          </p>
         ) : (
-          <Desk key={params.toString()} {...props} data={data} list={list} setList={setList} />
+          <Desk
+            key={visit + ':' + params.toString()}
+            locate={locate}
+            {...props}
+            data={data}
+            memory={memory}
+            preference={overview ? overviewMode : articleMode}
+            setMode={overview ? setOverviewMode : setArticleMode}
+          />
         )}
       </div>
     </main>
@@ -117,9 +224,17 @@ function Desk({
   params,
   data,
   radar,
-  list,
-  setList,
-}: Props & { data: Result; list: boolean; setList: (v: boolean) => void }) {
+  memory,
+  preference,
+  locate,
+  setMode,
+}: Props & {
+  data: Result
+  memory: RefObject<Record<string, Camera>>
+  preference?: string
+  locate: (id: number) => void
+  setMode: (s?: string) => void
+}) {
   const c = networkCopy[lang]
   const { meta, center, items = [], categories = [], status, target } = data
   const { groups, matrix, version } = meta
@@ -136,6 +251,17 @@ function Desk({
   const group = view === 'group' || view === 'sparse'
   const article = view === 'article'
   const path = view === 'path'
+  const w = worldCopy[lang]
+  const layout = data.layout
+  const mode =
+    path && layout
+      ? 'map'
+      : (preference ??
+        (layout ? 'map' : matchMedia('(max-width: 620px)').matches ? 'list' : 'graph'))
+  const [selected, select] = useState<Landmark>()
+  const [preview, highlight] = useState<number>()
+  const list = mode === 'list'
+  const world = mode === 'map' && layout && (overview || article || (path && status === 'found'))
   const seeking = view === 'search' && !!id
   const direction = params.get('direction') || 'all'
   const limit = Number(params.get('limit') || 24)
@@ -219,6 +345,8 @@ function Desk({
       </a>
     </details>
   )
+  const searchResults =
+    view === 'search' ? items.filter((p, i) => items.findIndex((v) => v.id === p.id) === i) : items
   const table = (
     <div className="net-rows">
       {overview
@@ -229,16 +357,23 @@ function Desk({
               <ChevronRight size={16} />
             </a>
           ))
-        : items.map((p, i) => (
+        : searchResults.map((p, i) => (
             <a
               key={p.id + ':' + i}
+              onClick={() => {
+                if (view === 'search' && !seeking) locate(p.id)
+              }}
               href={seeking ? url({ view: 'path', id, target: p.id }) : open(p.id)}
             >
               <div>
                 <strong lang="tr">{p.title}</strong>
-                {p.matched && p.matched !== p.title && (
+                {p.matched && items.some((row) => row.id === p.id && row.matched !== p.title) && (
                   <small>
-                    {t.via} · {p.matched}
+                    {t.via} ·{' '}
+                    {items
+                      .filter((row) => row.id === p.id && row.matched !== p.title)
+                      .map((row) => row.matched)
+                      .join(', ')}
                   </small>
                 )}
                 {p.outVia && (
@@ -283,14 +418,19 @@ function Desk({
       <div className="net-grid">
         <section className="net-card net-stage">
           <div className="net-tools">
-            <h2>{heading}</h2>
+            <h2>{world && overview ? w.overview : heading}</h2>
             {(overview || article) && (
               <div className="net-switch">
-                <Button size="sm" aria-pressed={!list} onClick={() => setList(false)}>
-                  {t.graph}
+                {layout && (
+                  <Button size="sm" aria-pressed={mode === 'map'} onClick={() => setMode('map')}>
+                    {w.map}
+                  </Button>
+                )}
+                <Button size="sm" aria-pressed={mode === 'graph'} onClick={() => setMode('graph')}>
+                  {layout ? (article ? w.neighborhood + ' · ' + items.length : w.anchors) : t.graph}
                 </Button>
-                <Button size="sm" aria-pressed={list} onClick={() => setList(true)}>
-                  {t.list}
+                <Button size="sm" aria-pressed={list} onClick={() => setMode('list')}>
+                  {layout && overview ? w.anchorList : t.list}
                 </Button>
               </div>
             )}
@@ -318,7 +458,7 @@ function Desk({
               </select>
             </div>
           )}
-          {overview && (
+          {overview && !world && (
             <div className="net-options">
               {c.active}
               <select
@@ -385,7 +525,15 @@ function Desk({
               {c.options} ↓
             </button>
           )}
-          {(overview || article) && !list ? (
+          {world && layout && (
+            <World
+              {...{ t, lang, layout, center, path, memory, preview }}
+              neighbors={items}
+              focus={selected}
+              choose={select}
+            />
+          )}
+          {world && !path ? null : (overview || article) && !list ? (
             <NetworkMap
               key={index}
               dots={dots}
@@ -401,17 +549,19 @@ function Desk({
           {data.clipped && <p className="net-caption">{c.clipped}</p>}
           <div className="net-bottom">
             <small>
-              {overview
-                ? c.guide
-                : article
-                  ? list
-                    ? c.direction
-                    : c.drill
-                  : path
-                    ? c.budget
-                    : group
-                      ? c.method
-                      : ''}
+              {world && !path
+                ? w.bias
+                : overview
+                  ? c.guide
+                  : article
+                    ? list
+                      ? c.direction
+                      : c.drill
+                    : path
+                      ? c.budget
+                      : group
+                        ? c.method
+                        : ''}
             </small>
             {data.next != null && (
               <Button
@@ -431,6 +581,12 @@ function Desk({
                 <Waypoints size={16} /> trwiki · #{center.id}
               </div>
               <h2 lang="tr">{center.title}</h2>
+              {layout && (
+                <p>
+                  {w.community} #{layout.places[center.id].zone + 1} · {w.external}{' '}
+                  {fmt(layout.places[center.id].external)}
+                </p>
+              )}
               <div className="net-degrees">
                 <div>
                   {t.incoming}
@@ -500,6 +656,13 @@ function Desk({
                 {c.check} {c.caveat}
               </p>
             </div>
+          ) : world && layout ? (
+            <Communities
+              {...{ layout, lang }}
+              focus={selected}
+              choose={select}
+              preview={highlight}
+            />
           ) : (
             <div className="net-card net-groups">
               <h2>{c.groups}</h2>

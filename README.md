@@ -14,8 +14,7 @@ Türkçe Vikipedi’de katkı verebileceğiniz bir madde bulun, önerinin dayand
 2. Ek kaynak, kaynaksız ifadeler, öksüz maddeler ve biçem düzenleme listelerinde **Konu** için İstanbul ya da **Kategori** için Örümcekler yazmayı deneyin. **Kanıt** bölümünde alınma zamanına bakın, madde sürümünü güncel kayıtla karşılaştırın. Kırmızı bağlantılar için kaynak madde olarak Ankara’yı deneyin.
 3. **Madde atlası** içinde **/** ile aramayı açın. Bir madde seçin ve bağlantı yönlerini grafikte veya **Liste** görünümünde inceleyin. Giriş metnindeki komşuları süzebilir, bir başlığı kaydedebilir veya bağlantıyı paylaşabilirsiniz. Dünya simgesinden arayüz dilini değiştirebilirsiniz.
 4. **VikiRadar** ile madde değişikliklerini, yeni maddeleri veya günlük kayıtlarını süzün. **İncele** ile sürümleri kontrol edin. **Fark** bağlantısı tam karşılaştırmayı Vikipedi’de açar. Yeni kayıtları hazır olduğunuzda listeye alın.
-
-5. **[Bilgi ağı](docs/NETWORK.md)** ile tarihli bir Türkçe Vikipedi dökümünü çevrimdışı inceleyin. Bir grup seçin, madde arayın, gelen ve giden bağlantıları karşılaştırın veya yönlü bir yol bulun. Güncel kanıtları Katkı merkezi veya VikiRadar ile kontrol edin. Gruplar sabit bir bağlantı kuralına dayanır ve kalite göstergesi değildir.
+5. **[Bilgi ağı](docs/NETWORK.md)** ile tarihli bir Türkçe Vikipedi dökümünü çevrimdışı inceleyin. [İsteğe bağlı haritada](docs/VISUALIZATION.md) bir topluluğa yakınlaşın, madde arayın veya yönlü bir yolu izleyin. Etiketler bağlantı yapısını örnekleyen madde başlıklarıdır. Konu veya kalite belirtmezler. Güncel kanıtları Katkı merkezi veya VikiRadar ile kontrol edin.
 
 ![İstanbul maddesinin örneklenmiş bağlantıları ve madde ayrıntıları](docs/screenshots/atlas.png)
 

@@ -5,6 +5,7 @@ import './styles.css'
 import './workspace.css'
 import './radar.css'
 import './network.css'
+import './atlas.css'
 
 document.documentElement.classList.toggle('dark', readPreference('theme') === 'dark')
 createRoot(document.getElementById('root')!).render(<App />)

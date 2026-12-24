@@ -140,3 +140,126 @@ test('unconfigured local snapshot links back to focused explorer', async ({ page
   await expect(page.getByRole('alert')).toContainText('ayarlanmamış')
   await expect(page.locator('.net-error a').nth(1)).toHaveAttribute('href', /^#\/atlas/)
 })
+
+test('structural map, keyboard zoom, title suggestions, layers and text access', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const common = { x: 750000, y: 500000, zone: 0, sector: 0, external: 0, peer: 2 }
+  const group = { ...common, id: 1, title: center.title, size: 3 }
+  const layout = {
+    method: 1,
+    version: meta.version,
+    digest: 'd'.repeat(64),
+    zones: 2,
+    sectors: 2,
+    singles: 1,
+    groups: [group],
+    flows: [],
+    places: { 1: common, 2: { ...common, x: 760000, peer: 1 } },
+  }
+  await page.route('**/api/network**', (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/tiles')) {
+      return route.fulfill({
+        json: {
+          version: meta.version,
+          digest: layout.digest,
+          regions: [group],
+          points: [
+            [1, 750000, 500000, 0, 0, 2, 2, 0, 2, 'İstanbul'],
+            [2, 760000, 500000, 0, 0, 1, 1, 0, 1, 'Iğdır'],
+          ],
+        },
+      })
+    }
+    const view = url.searchParams.get('view')
+    return route.fulfill({
+      json: {
+        meta,
+        ...(view === 'search'
+          ? { items: [dest] }
+          : view === 'article'
+            ? { layout, center: dest, items: [{ ...center, kind: 'mutual' }] }
+            : { layout }),
+      },
+    })
+  })
+  await page.goto('/#/network')
+  const world = page.locator('.world')
+  const ready = () => expect(world).toHaveAttribute('data-ready', 'true')
+  await ready()
+  const canvas = world.locator('canvas').first()
+  await canvas.press('+')
+  await canvas.press('+')
+  await expect(page.locator('.world-scale')).toContainText('Bölgeler')
+  await ready()
+  await page.getByRole('button', { name: 'Görünür maddeler' }).click()
+  await expect(page.locator('.visible-list .net-rows a')).toHaveCount(2)
+  await page.locator('.visible-list summary').click()
+  await page.locator('.visible-list details button').press('Enter')
+  await ready()
+  await expect(page.locator('.world-scale')).toContainText('Maddeler')
+  await page.getByLabel('Arka plan').selectOption('low')
+  await expect(page.locator('.visible-list .net-rows a')).toHaveCount(1)
+  await expect(page.locator('.visible-list .net-rows')).toContainText('Iğdır')
+  await page.locator('.visible-list input').fill('ığ')
+  await expect(page.locator('.visible-list .net-rows a')).toHaveCount(1)
+  await canvas.press('Home')
+  await ready()
+  await page.getByLabel('Arka plan').selectOption('incoming')
+  await page.locator('.communities button').first().press('Enter')
+  await expect(page.locator('.world-scale')).toContainText('3.5×')
+  await ready()
+  const lookup = page.getByRole('textbox', { name: 'Ağda başlık ara' })
+  await lookup.fill('ığ')
+  await expect(page.locator('.net-hits')).toContainText('Iğdır')
+  await lookup.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.net-detail h2')).toHaveText('Iğdır')
+  await ready()
+  await canvas.press('Home')
+  await expect(page.locator('.world-scale')).toContainText('1.0×')
+  await lookup.fill('ığ')
+  await expect(page.locator('.net-hits')).toContainText('Iğdır')
+  await lookup.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.world-scale')).toContainText('14.0×')
+  await ready()
+  await world.locator('summary').click()
+  await page.getByLabel('Yalnız seçimi göster').check()
+  await expect(page.locator('.world-foot')).toContainText('Örneklem · 0')
+  await page.getByRole('button', { name: 'Liste', exact: true }).click()
+  await expect(page.locator('.net-rows')).toContainText('İstanbul')
+  await page.goBack()
+  await ready()
+  await expect(page.locator('.world-scale')).toContainText('3.5×')
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
+})
+
+test('map rendering failure retains anchor navigation', async ({ page }) => {
+  await page.route('**/api/network**', (route) => {
+    if (route.request().url().includes('/tiles'))
+      return route.fulfill({ status: 409, json: { error: 'replaced' } })
+    return route.fulfill({
+      json: {
+        meta,
+        layout: {
+          method: 1,
+          version: meta.version,
+          digest: 'd'.repeat(64),
+          zones: 1,
+          sectors: 1,
+          singles: 0,
+          groups: [],
+          places: {},
+          flows: [],
+        },
+      },
+    })
+  })
+  await page.goto('/#/network')
+  await expect(page.getByRole('alert')).toContainText('Harita yüklenemedi')
+  await page.getByRole('button', { name: 'Referans listesi' }).click()
+  await expect(page.locator('.net-rows a')).toHaveCount(1)
+})

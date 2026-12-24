@@ -195,7 +195,58 @@ def select(db, req):
     return {"meta": meta, **result}
 
 
-def read(location: str | None, req: atlas.MapQuery):
+def landscape(db, version):
+    if not db.execute(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='landscape'"
+    ).fetchone():
+        return None
+    data = json.loads(db.execute("SELECT content FROM landscape").fetchone()[0])
+    if data["method"] != 1 or data["version"] != version:
+        raise Problem(409, "replaced")
+    return data
+
+
+def landmarks(db, pairs, limit):
+    if len(pairs) > limit:
+        raise ValueError
+    return [
+        dict(
+            db.execute(
+                """SELECT p.*,a.id,a.title FROM place p JOIN article a ON a.id=p.pid
+                       WHERE p.pid=?""",
+                (pid,),
+            ).fetchone(),
+            size=size,
+        )
+        for pid, size in pairs
+    ]
+
+
+def viewport(db, req):
+    version = json.loads(db.execute("SELECT content FROM metadata").fetchone()[0])["version"]
+    layout = landscape(db, version)
+    if not layout or req.version != version or layout["digest"] != req.digest:
+        raise Problem(409, "replaced")
+    points = []
+    for x in range(req.x, min(req.x + 2, 1 << req.z)):
+        for y in range(req.y, min(req.y + 2, 1 << req.z)):
+            rows = db.execute(
+                """SELECT t.pid,p.x,p.y,p.zone,p.sector,a.incoming,a.outgoing,
+                        p.external,p.peer,a.title FROM tile t
+                        CROSS JOIN place p ON p.pid=t.pid CROSS JOIN article a ON a.id=t.pid
+                        WHERE t.z=? AND t.x=? AND t.y=? ORDER BY t.priority LIMIT ?""",
+                (req.z, x, y, 1200 if req.z else 3600),
+            )
+            points.extend(map(tuple, rows))
+    return atlas.TileResult(
+        version=version,
+        digest=req.digest,
+        points=points,
+        regions=landmarks(db, layout["regions"], 256),
+    )
+
+
+def read(location: str | None, req: atlas.MapQuery | atlas.TileQuery):
     if not location:
         raise Problem(503, "offline")
     if not CAPACITY.acquire(blocking=False):
@@ -209,7 +260,24 @@ def read(location: str | None, req: atlas.MapQuery):
             db.set_progress_handler(lambda: int(time.monotonic() > deadline), 1000)
             db.execute("PRAGMA trusted_schema=OFF")
             db.execute("BEGIN")
-            return atlas.NetworkResult.model_validate(select(db, req))
+            if isinstance(req, atlas.TileQuery):
+                return viewport(db, req)
+            result = select(db, req)
+            if req.view in ("overview", "article", "path"):
+                layout = landscape(db, result["meta"]["version"])
+                if layout:
+                    pages = [*result.get("items", [])]
+                    if "center" in result:
+                        pages.append(result["center"])
+                    layout["places"] = {
+                        p["id"]: dict(
+                            db.execute("SELECT * FROM place WHERE pid=?", (p["id"],)).fetchone()
+                        )
+                        for p in pages
+                    }
+                    layout["groups"] = landmarks(db, layout["groups"], 64)
+                    result["layout"] = layout
+            return atlas.NetworkResult.model_validate(result)
     except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, IndexError) as exc:
         raise Problem(503, "unavailable") from exc
     finally:

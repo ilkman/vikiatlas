@@ -8,8 +8,8 @@ try {
     [390, 844],
   ]) {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' })
-    for (const n of [25, 250, 1000]) {
-      for (const engine of ['svg', 'webgl']) {
+    for (const n of [25, 250, 1000, 10000, 25000]) {
+      for (const engine of ['svg', 'canvas', 'webgl']) {
         const result = await page.evaluate(
           async ({ n, engine }) => {
             const root = document.body
@@ -75,6 +75,34 @@ try {
                 for (let i = 0; i < points.length; i += 2)
                   element('circle', { cx: x(points[i]), cy: y(points[i + 1]), r: 3 }, layer)
                 pan = (offset) => layer.setAttribute('transform', 'translate(' + offset + ' 0)')
+              } else if (engine === 'canvas') {
+                const canvas = document.createElement('canvas')
+                canvas.width = w
+                canvas.height = h
+                root.appendChild(canvas)
+                const ctx = canvas.getContext('2d')
+                if (!ctx) return
+                pan = (offset) => {
+                  ctx.clearRect(0, 0, w, h)
+                  const x = (u) => ((1 + u) * w) / 2 + offset
+                  const y = (v) => ((1 - v) * h) / 2
+                  ctx.fillStyle = ctx.strokeStyle = '#567'
+                  ctx.beginPath()
+                  for (let i = 0; i < edges.length; i += 4) {
+                    ctx.moveTo(x(edges[i]), y(edges[i + 1]))
+                    ctx.lineTo(x(edges[i + 2]), y(edges[i + 3]))
+                  }
+                  ctx.stroke()
+                  ctx.beginPath()
+                  for (let i = 0; i < points.length; i += 2) {
+                    const px = x(points[i]),
+                      py = y(points[i + 1])
+                    ctx.moveTo(px + 3, py)
+                    ctx.arc(px, py, 3, 0, Math.PI * 2)
+                  }
+                  ctx.fill()
+                }
+                pan(0)
               } else {
                 const canvas = document.createElement('canvas')
                 canvas.width = w

@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import io
+import json
 import sqlite3
 from contextlib import closing
 
@@ -315,3 +316,77 @@ async def test_item_transport():
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
         assert await MediaWiki(client).read(action="wbgetentities") == {"entities": {}}
+
+
+@pytest.mark.anyio
+async def test_tiles_are_bounded_versioned_and_local(database, monkeypatch):
+    version = read(database)["meta"]["version"]
+    params = dict(version=version, digest="d" * 64, z=0, x=0, y=0)
+    monkeypatch.setenv("VIKIATLAS_SNAPSHOT", str(database))
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://local"
+        ) as client,
+    ):
+
+        async def tile(**overrides):
+            return await client.get("/api/network/tiles", params=params | overrides)
+
+        assert (await tile()).status_code == 409
+        with closing(sqlite3.connect(database)) as db:
+            db.executescript("""
+            CREATE TABLE landscape(content TEXT);
+            CREATE TABLE place(pid INTEGER PRIMARY KEY,x,y,zone,sector,external,peer);
+            INSERT INTO place SELECT id,id,id,0,0,0,0 FROM article;
+            CREATE TABLE tile(z,x,y,priority,pid);
+            INSERT INTO tile VALUES(0,0,0,1,1),(0,0,0,0,2),(2,2,2,0,3);
+            """)
+            info = dict(
+                method=1,
+                version=version,
+                digest=params["digest"],
+                zones=1,
+                sectors=1,
+                singles=0,
+                groups=[[1, 5]],
+                regions=[[1, 5]],
+                flows=[],
+            )
+            db.execute("INSERT INTO landscape VALUES(?)", (json.dumps(info),))
+            db.commit()
+        data = read(database, view="article", id=1)
+        assert data["layout"]["places"][1]["zone"] == 0
+        assert data["layout"]["groups"][0]["title"] == "İstanbul"
+        response = await tile()
+        assert response.headers["cache-control"] == "no-store"
+        assert [p[-1] for p in response.json()["points"]] == ["Iğdır", "İstanbul"]
+        assert (await tile(z=2, x=1, y=1)).json()["points"][0][-1] == "Ankara"
+        assert not (await tile(z=2, x=0, y=0)).json()["points"]
+        assert (await tile(version="e" * 64)).status_code == 409
+        assert (await tile(digest="b" * 64)).status_code == 409
+        for query in [dict(z=7), dict(x=1), dict(y=-1), dict(digest="invalid")]:
+            assert (await tile(**query)).status_code == 422
+        with snapshot.CAPACITY, snapshot.CAPACITY:
+            assert (await tile()).status_code == 429
+        assert not app.state.wiki.outbound.calls
+
+
+def test_optional_layout_build(database):
+    pytest.importorskip("igraph")
+    pytest.importorskip("numpy")
+    from scripts.layout_atlas import publish
+
+    output = database.with_name("map.sqlite")
+    publish(database, output)
+    assert "layout" not in read(database)
+    layout = read(output)["layout"]
+    assert layout["zones"] >= 2 and layout["singles"] >= 1
+    assert sum(group["size"] for group in layout["groups"]) == 5
+    with pytest.raises(FileExistsError):
+        publish(database, output)
+    with pytest.raises(ValueError, match="web roots"):
+        publish(database, import_atlas.Path("dist/unsafe.sqlite"))
+    copy = database.with_name("repeat.sqlite")
+    publish(database, copy)
+    assert read(copy)["layout"] == layout

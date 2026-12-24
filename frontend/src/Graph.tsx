@@ -40,6 +40,7 @@ type Props = {
   t: Copy
   center: Article
   nodes: Neighbor[]
+  allNodes: Neighbor[]
   edges: [number, number][]
   onOpen: (title: string) => void
   expanded: boolean
@@ -61,6 +62,7 @@ export function Graph({
   t,
   center,
   nodes,
+  allNodes,
   edges,
   onOpen,
   expanded,
@@ -87,12 +89,12 @@ export function Graph({
   const mid = { x: w / 2, y: h / 2 }
   const points = useMemo(() => {
     const map = new Map<number, Point>([[center.id, { x: w / 2, y: h / 2 }]])
-    nodes.forEach((node, i) => {
-      const [px, py] = position(i, nodes.length)
+    allNodes.forEach((node, i) => {
+      const [px, py] = position(i, allNodes.length)
       map.set(node.id, { x: (w * px) / 100, y: ((h - 22) * py) / 100 + 5 })
     })
     return map
-  }, [w, h, nodes, center.id])
+  }, [w, h, allNodes, center.id])
   const active = new Set([center.id, focus])
   const directions = new Set(edges.map(([a, b]) => a + ':' + b))
   if (focus)
@@ -111,7 +113,7 @@ export function Graph({
     })
   }
   const rootR = scale * 32
-  const maxDegree = Math.max(1, ...nodes.map((n) => n.degree))
+  const maxDegree = Math.max(1, ...allNodes.map((n) => n.degree))
   const controls = [
     { label: t.zoomIn, Icon: Plus, run: () => zoom(1.25), disabled: view.k >= 3 },
     { label: t.zoomOut, Icon: Minus, run: () => zoom(0.8), disabled: view.k <= 0.65 },
@@ -124,6 +126,21 @@ export function Graph({
         <svg
           className="canvas"
           role="group"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            const step = 36
+            if (e.key === 'Home') setView(origin)
+            else if (e.key === '+' || e.key === '=') zoom(1.25)
+            else if (e.key === '-') zoom(0.8)
+            else if (e.key.startsWith('Arrow'))
+              setView((v) => ({
+                ...v,
+                x: v.x + (e.key === 'ArrowRight' ? -step : e.key === 'ArrowLeft' ? step : 0),
+                y: v.y + (e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0),
+              }))
+            else return
+            e.preventDefault()
+          }}
           aria-label={t.graphName}
           onWheel={(e) => {
             const rect = e.currentTarget.getBoundingClientRect()
@@ -194,7 +211,8 @@ export function Graph({
                   : title
               const visible = !compact || i < (w < 430 ? 7 : 12) || selected || view.k > 1.35
               const name = visible && label !== title ? label + ' · ' + title : title
-              const above = nodes.length > 12 && (i === 8 || i === 14)
+              const slot = allNodes.findIndex((n) => n.id === id)
+              const above = allNodes.length > 12 && (slot === 8 || slot === 14)
               return (
                 <g
                   key={id}

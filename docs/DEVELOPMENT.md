@@ -47,7 +47,7 @@ The [verify job](../.github/workflows/ci.yml) checks fetched history with a chec
 
 ## Explicit live checks
 
-The optional [network workflow](NETWORK.md) uses local files. Run `node scripts/benchmark_render.mjs` after browser setup for the offline SVG/WebGL comparison. For an explicit online check only, `python -m scripts.check_live --sitelinks tmp/verified.sqlite` sends two batches of 50 public item IDs to Wikidata and compares the current Turkish sitelinks with the dated snapshot. A discrepancy needs investigation for moves and drift. No title list is printed.
+The optional [network workflow](NETWORK.md) uses local files. Run `node scripts/benchmark_render.mjs` after browser setup for the offline SVG/Canvas/WebGL comparison. With the optional layout and production server running locally, use `node scripts/benchmark_map.mjs 8000` for the [map measurements](VISUALIZATION.md). Installing `requirements-layout.txt` also enables the offline builder test. For an explicit online check only, `python -m scripts.check_live --sitelinks tmp/verified.sqlite` sends two batches of 50 public item IDs to Wikidata and compares the current Turkish sitelinks with the dated snapshot. A discrepancy needs investigation for moves and drift. No title list is printed.
 
 For activity alone run `python -m scripts.check_live --radar`. It reads one bounded window and, if available, one small article edit with its parent. It prints counts and timings without titles or excerpts. The 30 local repeats check cache reuse. Use the synthetic `tests/test_radar.py` replay and `frontend/src/radar.test.ts` for interruption drills. Never replay against a live provider.
 

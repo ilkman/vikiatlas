@@ -6,6 +6,8 @@ Changes are grouped by user impact. The application version in the source tree i
 
 ### Added
 
+- An optional [multiscale map](docs/VISUALIZATION.md) for verified local snapshots. Build stable positions offline, explore communities and regions, fly to articles, adjust link layers and follow directed paths. The original anchor index works without the layout packages.
+
 - [Bilgi ağı / Network](docs/NETWORK.md) imports dated Turkish Wikipedia SQL exports locally, serves bounded group, category, neighborhood, low in-degree and directed path queries, and connects to the focused atlas, discovery and VikiRadar. Includes an independent audit, rendering comparison and small offline reconciliation experiment.
 
 - [VikiRadar](docs/RADAR.md) for recent Turkish Wikipedia activity, new articles, repeated changes and selected public logs. Pause and resume, inspect a public revision pair, see sample limits and check the full record on Wikipedia.
@@ -15,6 +17,8 @@ Changes are grouped by user impact. The application version in the source tree i
 - CI checks for Git history, local documentation links, repository hygiene, bundled notices and the deployed source link.
 
 ### Changed
+
+- Reworked navigation, typography, evidence states, filters and compact layouts across both themes. Kept article positions stable while filtering the focused atlas and added keyboard camera controls. Grouped snapshot aliases by destination within each results page.
 
 - Bound activity reads within the shared provider budget. Coalesce simultaneous inspections, keep revision text out of the server cache and cancel pending reads on shutdown.
 

@@ -13,6 +13,7 @@ import {
   Link2Off,
   LoaderCircle,
   Quote,
+  Radar,
   RefreshCw,
   TextAlignStart,
   Unplug,
@@ -425,6 +426,7 @@ export function Workspace(props: Props) {
                 {t.data}
               </div>
               <h1>{t.desk}</h1>
+              <p>{t.mission}</p>
               <Search {...{ t, lang, open }} />
             </div>
             <div className="photo-tools">
@@ -443,7 +445,10 @@ export function Workspace(props: Props) {
           </div>
         ) : (
           <div className="desk-head">
-            <h1>{t.discover}</h1>
+            <div>
+              <div className="section-source">{t.data}</div>
+              <h1>{t.discover}</h1>
+            </div>
             <Search {...{ t, lang, open }} />
           </div>
         )}
@@ -456,6 +461,26 @@ export function Workspace(props: Props) {
                 <Info size={15} />
                 {t.reviewNote}
               </p>
+            )}
+            {home && (
+              <section className="shortcuts">
+                <a href="#/network">
+                  <Waypoints />
+                  <div>
+                    <strong>{t.network}</strong>
+                    <small>{t.mapIntro}</small>
+                  </div>
+                  <ArrowRight />
+                </a>
+                <a href="#/radar">
+                  <Radar />
+                  <div>
+                    <strong>{t.radar}</strong>
+                    <small>{t.radarIntro}</small>
+                  </div>
+                  <ArrowRight />
+                </a>
+              </section>
             )}
           </div>
         </div>

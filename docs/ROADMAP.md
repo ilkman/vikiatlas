@@ -19,7 +19,7 @@ The [local activity workspace](RADAR.md) uses overlapping reads on demand. The [
 
 ### Phase 4 status
 
-The [local snapshot network](NETWORK.md) supports a full dated trwiki import, bounded exploration, directed paths and local reconciliation experiments. [Validation](VALIDATION.md#phase-4--snapshot-network) covers matched partition checksums, exclusions, a 100-item sitelink audit and SVG versus WebGL primitives. Keep the milestone open for approved storage, multilingual gap comparisons, traffic windows, production reconciliation, real-device testing and contributor research. No hosting or continuous update claim follows from a local import.
+The [local snapshot network](NETWORK.md) supports a full dated trwiki import, bounded exploration, directed paths and local reconciliation experiments. [Validation](VALIDATION.md#phase-4--snapshot-network) covers matched partition checksums, exclusions, a 100-item sitelink audit and SVG versus WebGL primitives. The optional [multiscale map](VISUALIZATION.md) adds two-resolution community detection and tiled navigation. Keep the milestone open for approved storage, multilingual gap comparisons, traffic windows, production reconciliation, real-device testing and contributor research. No hosting or continuous update claim follows from a local import.
 
 ## Next decisions
 

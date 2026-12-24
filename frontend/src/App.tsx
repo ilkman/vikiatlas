@@ -287,6 +287,7 @@ export function App() {
       ) : (
         <main className={expanded ? 'expanded' : ''} tabIndex={-1}>
           <section className="stage" aria-label={t.explore}>
+            {(!data || mobile || expanded) && <h1 className="sr-only">{t.explore}</h1>}
             <div className="toolbar">
               <Search t={t} lang={lang} open={open} />
               <Popover.Root>
@@ -386,6 +387,7 @@ export function App() {
                     {...{
                       t,
                       nodes,
+                      allNodes: net.neighbors,
                       edges,
                       center: data.center,
                       onOpen: open,
