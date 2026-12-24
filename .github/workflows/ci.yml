@@ -8,6 +8,33 @@ permissions:
   contents: read
 
 jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt -r requirements-layout.txt
+      - run: python -m pip check
+      - name: Require offline layout generation and repeatability
+        run: |
+          python -m pytest -v tests/test_network.py -k layout --junitxml="$RUNNER_TEMP/layout.xml"
+          python - "$RUNNER_TEMP/layout.xml" <<'PY'
+          import sys
+          from xml.etree import ElementTree
+
+          cases = ElementTree.parse(sys.argv[1]).findall(".//testcase")
+          if not any(t.get("name") == "test_optional_layout_build" for t in cases):
+              sys.exit("Missing layout builder test")
+          if any(t.find("skipped") is not None for t in cases):
+              sys.exit("Skipped layout test")
+          PY
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15

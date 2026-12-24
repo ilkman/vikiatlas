@@ -3,7 +3,6 @@ import type { ComponentProps } from 'react'
 import { Slot } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { clsx } from 'clsx'
-import { twMerge } from 'tailwind-merge'
 
 const buttonVariants = cva(
   'inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-medium disabled:opacity-45 disabled:pointer-events-none transition-colors',
@@ -28,5 +27,5 @@ type Props = ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { 
 
 export function Button({ className, variant, size, asChild, ...props }: Props) {
   const Comp = asChild ? Slot.Root : 'button'
-  return <Comp className={twMerge(clsx(buttonVariants({ variant, size }), className))} {...props} />
+  return <Comp className={clsx(buttonVariants({ variant, size }), className)} {...props} />
 }

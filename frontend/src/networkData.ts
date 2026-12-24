@@ -1,4 +1,5 @@
 import type { Article, Kind } from './data'
+import { validLayout, type Layout } from './landscape'
 export type Page = Article & {
   revision: number
   item: string | null
@@ -25,6 +26,7 @@ export type Meta = {
 }
 export type Result = {
   meta: Meta
+  layout?: Layout
   center?: Page
   target?: Page
   items?: Page[]
@@ -119,6 +121,7 @@ export function validateNetwork(params: URLSearchParams, data: Result) {
     (view === 'category' && !text(data.label)) ||
     (view === 'article' &&
       !items.every((p) => p.kind && ['incoming', 'outgoing', 'mutual'].includes(p.kind))) ||
+    (data.layout && !validLayout(data.layout, meta.version, center ? [center, ...items] : [])) ||
     ((view === 'article' || view === 'path') && !center) ||
     (center && (!validPage(center) || center.id !== Number(params.get('id')))) ||
     (view === 'path' &&

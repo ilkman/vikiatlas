@@ -8,6 +8,8 @@ A separate read-only review assessed both languages, evidence, data handling, co
 
 ## Phase 4 · Snapshot network
 
+The results below describe the original snapshot index. See the [map evaluation](VISUALIZATION.md) for the subsequent layout build, coverage and browser comparison.
+
 Local observations on 24 December 2026 using Windows, Python 3.14.4, Node 24.14.1 and headless Edge. See the [runbook](NETWORK.md) and [research](RESEARCH.md#phase-4-data-and-scale). This is a dated structural graph. It gives no guarantee of a complete, simultaneously consistent encyclopedia.
 
 ### Input and reconciliation

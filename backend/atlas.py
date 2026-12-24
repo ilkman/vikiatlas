@@ -120,8 +120,86 @@ class NetworkPage(Article):
     inVia: str | None = Field(default=None, max_length=255)
 
 
+class Coordinates(BaseModel):
+    x: int = Field(ge=0, lt=1500000)
+    y: int = Field(ge=0, lt=1000000)
+    zone: Total
+    sector: Total
+    external: Total
+    peer: Total
+
+
+class CategoryEvidence(Article):
+    members: int = Field(ge=5, le=NETWORK_MAX_ID)
+    total: int = Field(ge=5, le=NETWORK_MAX_ID)
+    item: str | None = Field(pattern=r"^Q[1-9][0-9]{0,18}$")
+
+
+class Landmark(Coordinates, Article):
+    size: Total
+    evidence: list[CategoryEvidence] | None = Field(default=None, max_length=3)
+
+    @model_validator(mode="after")
+    def support(self) -> Self:
+        rows = self.evidence or []
+        if len({r.id for r in rows}) != len(rows) or any(
+            r.members > min(self.size, r.total) for r in rows
+        ):
+            raise ValueError("Inconsistent category counts")
+        return self
+
+
+class Landscape(BaseModel):
+    method: Literal[1, 2]
+    version: Digest
+    digest: Digest
+    zones: Total
+    sectors: Total
+    singles: Total
+    groups: list[Landmark] = Field(max_length=64)
+    centers: list[tuple[Total, Total]] | None = Field(default=None, max_length=64)
+    flows: list[tuple[Total, Total, Total]] = Field(max_length=96)
+    places: dict[int, Coordinates] = Field(max_length=49)
+
+
+class TileQuery(BaseModel):
+    version: Digest
+    digest: Digest
+    z: int = Field(ge=0, le=6)
+    x: int = Field(ge=0, le=63)
+    y: int = Field(ge=0, le=63)
+
+    @model_validator(mode="after")
+    def bounds(self) -> Self:
+        if max(self.x, self.y) >= 1 << self.z:
+            raise ValueError("Outside map")
+        return self
+
+
+class TileResult(BaseModel):
+    version: Digest
+    digest: Digest
+    regions: list[Landmark] = Field(max_length=256)
+    # Page, position, community, region, in, out, cross-community out, example target, title.
+    points: list[
+        tuple[
+            Total,
+            Total,
+            Total,
+            Total,
+            Total,
+            Total,
+            Total,
+            Total,
+            Total,
+            Annotated[str, Field(min_length=1, max_length=255)],
+        ]
+    ] = Field(max_length=4800)
+
+
 class NetworkResult(BaseModel):
     meta: Baseline
+    layout: Landscape | None = None
     items: list[NetworkPage] = Field(default_factory=list, max_length=48)
     center: NetworkPage | None = None
     target: NetworkPage | None = None

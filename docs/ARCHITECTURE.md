@@ -80,7 +80,7 @@ All feeds are bounded to 12 candidates per request. Non-red offsets are multiple
 | A1 | Modular monolith, same origin, one worker | One build, one public origin and bounded provider concurrency. Avoid a distributed cache, CORS or separate static service. Reassess after observing request contention or before horizontal scaling. |
 | A2 | Action API first | Live public evidence from local machines without replica credentials. A link query initially returned mostly numeric titles for İstanbul. Lead sampling and batch verification improve breadth with two to four calls before retries. Switch heavy joins to replicas or snapshots after comparing coverage and cost. |
 | A3 | Ephemeral state | No durable server records needed. Saved articles and UI choices stay on device. No MariaDB service, migrations or credentials to run the pilot. Add persistence only for durable shared state or precomputed evidence. |
-| A4 | Graphology plus SVG | Native SVG labels, focus, keyboard controls and DOM testing at this size. No WebGL requirement. Sigma.js remains the preferred large-network renderer. Evaluate on real neighborhoods beyond 250 nodes or if p95 draw latency exceeds 100 ms. Keep the text view and preserve edge semantics. |
+| A4 | Graphology plus SVG | Native SVG labels, focus, keyboard controls and DOM testing at this size. No WebGL requirement. For larger maps see A15. Re-evaluate the compact view beyond 250 nodes or if p95 draw latency exceeds 100 ms. Keep the text view and preserve edge semantics. |
 | A5 | Vite SPA, Tailwind, shadcn/ui-style local components, Radix | A stateful exploratory workspace needs little server-rendered content. Locally served assets avoid third-party requests. Keep CSS variables for both themes. Reassess server rendering if public indexable reports become a goal. |
 | A6 | No write grants, no outbound recommendation engine | A transparent observation is useful before any edit recommendation. Preserve the active wiki's own permissions, review and history. No planned automated publication. |
 | A7 | Home previews one existing feed | Reuse the citation cache and defer the graph. No extra aggregate queries or invented activity. |
@@ -118,6 +118,16 @@ GET `/api/network` returns the [typed contract](../backend/atlas.py) from the [i
 | path | ID and target | Directed bidirectional breadth-first search, expanding a smaller frontier by complete layers. First intersection gives a shortest path. Stop at 5 layers, 512 expansions or 12,000 traversed links. Only exhaustion proves disconnection within this index. |
 
 Version conflicts return 409. Invalid requests return 422, unavailable pages 404, local contention 429 and missing configuration or unreadable generations 503. All API responses use no-store. Never place a database in a static mount. See [recovery and local reconciliation](NETWORK.md#import-and-recovery).
+
+### A15 · Optional spatial index
+
+The [offline builder](../scripts/layout_atlas.py) extends a **copy** of A14 with article positions, tile membership and bounded structural summaries. Overview, article and path responses can include a layout with up to 49 selected positions. Older indexes retain A14. The source version identifies the import. The layout digest separately identifies the ordered placement rows. Membership numbers and positions only apply to that generation.
+
+A16 keeps both structural partitions and changes the offline ranking and sampling in layout method 2. `centers` contains mean x and y by displayed group for camera targeting, independent of the example page’s coordinates. At most 64 group landmarks can carry [evidence](../scripts/map_evidence.py). Absent means unavailable. An empty list means no eligible category passed. Each of at most three rows includes the category linktarget `id`, original `title`, direct membership count in this community (`members`), count across the snapshot (`total`) and nullable Wikidata category `item`. Use the group size as the share denominator. The category route opens the full snapshot category. Summaries and centers are outside the placement digest. Keep the snapshot version and layout method with comparisons. Method 1 still uses global incoming degree and has no summaries. Neither method assigns a topic.
+
+GET `/api/network/tiles` requires `version`, `digest` and integer `z`, `x`, `y`. Levels run from 0 to 6. Coordinates start at zero and must be smaller than 2 to the power z. Read up to two adjacent tiles per axis, clipped at the border. Return at most 3,600 overview points or 4,800 detail points with page IDs, titles, positions, structural IDs, counts and example destination IDs. Join responses to the matching overview for provenance. A14 concurrency, deadlines and cache policy apply. Mismatched generations return 409.
+
+The browser requests one viewport window at a time, cancels obsolete reads and paints bounded Canvas layers. Keep Graphology and SVG for small navigable graphs and HTML lists for text access. See [design, tradeoffs and measurements](VISUALIZATION.md).
 
 ## Proposed evolution
 

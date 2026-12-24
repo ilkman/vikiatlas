@@ -43,11 +43,13 @@ gitleaks git --log-opts="--all --full-history -m" --redact=100 --ignore-gitleaks
 
 For a filesystem sweep use `gitleaks dir --redact=100 --ignore-gitleaks-allow .`. This may include local dependencies and generated output. Verify the origin of each finding privately. Ignore patterns alone cannot protect arbitrary key filenames or already tracked files. Review binary metadata and screenshots manually. Consult the [security policy](../SECURITY.md) for a suspected exposure.
 
+The separate [layout job](../.github/workflows/ci.yml) installs the development and offline pins together on Python 3.14. Reproduce in a disposable environment with `python -m pip install -r requirements-dev.txt -r requirements-layout.txt`, `python -m pip check` and `python -m pytest -v tests/test_network.py -k layout`. CI also checks the JUnit results for the builder test by name and rejects every skipped case in this selection. The web job keeps the runtime independent. It can skip these tests. No dump download or full graph build runs in CI.
+
 The [verify job](../.github/workflows/ci.yml) checks fetched history with a checksum-pinned CLI and default rules. It uses read-only repository permissions and uploads no reports. It tests a [hosted build](TOOLFORGE.md#match-the-build-to-its-source) against the checked-out commit. A PR merge ref is temporary. CI never deploys.
 
 ## Explicit live checks
 
-The optional [network workflow](NETWORK.md) uses local files. Run `node scripts/benchmark_render.mjs` after browser setup for the offline SVG/WebGL comparison. For an explicit online check only, `python -m scripts.check_live --sitelinks tmp/verified.sqlite` sends two batches of 50 public item IDs to Wikidata and compares the current Turkish sitelinks with the dated snapshot. A discrepancy needs investigation for moves and drift. No title list is printed.
+The optional [network workflow](NETWORK.md) uses local files. Run `node scripts/benchmark_render.mjs` after browser setup for the offline SVG/Canvas/WebGL comparison. With the optional layout and production server running locally, use `node scripts/benchmark_map.mjs 8000` for the [map measurements](VISUALIZATION.md). Installing `requirements-layout.txt` also enables the offline builder test. For an explicit online check only, `python -m scripts.check_live --sitelinks tmp/verified.sqlite` sends two batches of 50 public item IDs to Wikidata and compares the current Turkish sitelinks with the dated snapshot. A discrepancy needs investigation for moves and drift. No title list is printed.
 
 For activity alone run `python -m scripts.check_live --radar`. It reads one bounded window and, if available, one small article edit with its parent. It prints counts and timings without titles or excerpts. The 30 local repeats check cache reuse. Use the synthetic `tests/test_radar.py` replay and `frontend/src/radar.test.ts` for interruption drills. Never replay against a live provider.
 
