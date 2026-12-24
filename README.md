@@ -1,12 +1,40 @@
-# VikiAtlas
+# <img src="frontend/public/mark.svg" width="38" alt=""> VikiAtlas
 
-Türkçe Vikipedi’de katkı verebileceğiniz maddeleri bulun. **Katkı merkezi** içinde bir çalışma alanı seçin, **Kanıt** bölümünde sürümü ve güncel kaydı karşılaştırın. Değişiklikleri Vikipedi’de yapın. **Madde atlası** ile bağlantı yönlerini grafikte veya listede inceleyin.
+**Türkçe** · [English](README.en.md) · [![CI · main](https://github.com/ilkman/vikiatlas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ilkman/vikiatlas/actions/workflows/ci.yml?query=branch%3Amain) · [GNU AGPL-3.0-only](LICENSE)
 
-VikiAtlas is a free, independent, non-commercial, read-only contributor workspace for Turkish Wikipedia. It needs no account, database, API key or Toolforge membership. It presents dated observations for manual review. A red link establishes neither a subject gap nor notability.
+Türkçe Vikipedi’de katkı verebileceğiniz bir madde bulun, önerinin dayandığı kanıtı inceleyin ve değişikliği Vikipedi’de yapın. VikiAtlas ücretsiz, açık kaynaklı ve salt okunur bir çalışma alanıdır.
 
-## Run locally
+**Geliştirme aşaması** · Yerel olarak çalışır. Hesap, API anahtarı, veritabanı veya Toolforge erişimi gerekmez. Henüz herkese açık bir hizmet yoktur.
 
-Use Python 3.14 and Node.js 24 with npm. From the repository root in PowerShell, run
+![Ana sayfada kaynak bekleyen maddeler ve katkı seçenekleri](docs/screenshots/home.png)
+
+## Bir katkı seçin
+
+1. **Ana sayfa** ek kaynak istenen maddelerden en çok dördünü gösterir. **Katkı merkezi** içinde ek kaynak, kaynaksız ifadeler, öksüz maddeler, kategorisiz maddeler, biçem düzenleme veya kırmızı bağlantılar arasından bir görev seçin.
+2. Ek kaynak, kaynaksız ifadeler, öksüz maddeler ve biçem düzenleme listelerinde **Konu** için İstanbul ya da **Kategori** için Örümcekler yazmayı deneyin. **Kanıt** bölümünde alınma zamanına bakın, madde sürümünü güncel kayıtla karşılaştırın. Kırmızı bağlantılar için kaynak madde olarak Ankara’yı deneyin.
+3. **Madde atlası** içinde **/** ile aramayı açın. Bir madde seçin ve bağlantı yönlerini grafikte veya **Liste** görünümünde inceleyin. Giriş metnindeki komşuları süzebilir, bir başlığı kaydedebilir veya bağlantıyı paylaşabilirsiniz. Dünya simgesinden arayüz dilini değiştirebilirsiniz.
+
+![İstanbul maddesinin örneklenmiş bağlantıları ve madde ayrıntıları](docs/screenshots/atlas.png)
+
+[Diğer ekran görüntüleri ve doğrulama örnekleri](docs/DISCOVERY.md) · 24 Aralık 2026 tarihli yerel uygulama. Panorama © Juraj Patekar, CC BY 2.0. İstanbul alıntısı © Türkçe Vikipedi katkıda bulunanları, CC BY-SA 4.0. [Kaynaklar ve yapılan değişiklikler](frontend/public/THIRD_PARTY.md).
+
+## Sonuçları yorumlarken
+
+- Listeler sınırlıdır. Dizinler gecikebilir, şablonlardan gelen bağlantılar yanıltıcı olabilir. Atlas en çok 24 komşu gösterir. Bir başlığın görünmemesi, bağlantı olmadığı anlamına gelmez.
+- **Kırmızı bağlantı kayda değerlik kanıtı değildir.** Farklı yazımları, yönlendirmeleri ve güvenilir kaynakları kontrol edin. Bazen mevcut bir maddeye bağlantı vermek yeterlidir.
+- Yeni sorgular internet erişimi gerektirir. İstanbul atlası yüklenemezse tarihli bir örnek gösterilebilir. Ana sayfa ve katkı listeleri çevrimdışı veri üretmez.
+- **Planlananlar** arasında daha geniş doğrulama, yeniden üretilebilir listeler ve dışa aktarma var. [Yol haritası](docs/ROADMAP.md) bu çalışmaların koşullarını açıklar.
+
+## Hızlı başlangıç
+
+Git, Python 3.14 ve npm içeren Node.js 24 gerekir. Depoyu klonlayın ve komutları depo kökünde çalıştırın.
+
+```sh
+git clone https://github.com/ilkman/vikiatlas.git
+cd vikiatlas
+```
+
+**Windows · PowerShell**
 
 ```powershell
 python -m venv .venv
@@ -16,46 +44,30 @@ npm run build
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
 ```
 
-On macOS or Linux, create the environment with `python3.14 -m venv .venv` and use `.venv/bin/python` in place of the Windows executable. Open [VikiAtlas](http://127.0.0.1:8000). Stop the server with Ctrl+C. For hot reload add `--reload --reload-dir backend` to Uvicorn and run `npm run dev` in another terminal. Vite proxies `/api` to port 8000. Build before starting the single-server version.
-
-- [Home](http://127.0.0.1:8000/) previews the first four articles from one real citation sample. No wiki-wide counts, ranking or background refresh.
-- [Discovery](http://127.0.0.1:8000/#/discover?kind=citations) checks article and inline citation requests, style cleanup, orphan tags, uncategorized pages and explicit red links. Try **Konu** with İstanbul or **Kategori** with Örümcekler on the citations feed. Open **Kanıt** for the source revision, observation time, verification query and contribution path. Check for changes first.
-- [Red links from Ankara](http://127.0.0.1:8000/#/discover?kind=red&q=Ankara) starts from one article. Try other source titles, or follow **Kırmızı bağlantılar** from an article inspector. Search existing titles before considering a new page.
-- [Article atlas](http://127.0.0.1:8000/#/atlas) checks up to 24 neighbors. Open **Filtreler** to isolate neighbors linked in the lead. Expand a row in **Liste** to check current directions on Wikipedia. Old single-title fragments still work.
-
-Try **/**, type **ankara**, select a result with the arrow keys and press Enter. Choose a node to recenter. Browser Back retraces navigation. Use the legend to filter and **?** for sampling and licensing details. Change the UI language in the globe menu. Article content stays in Turkish.
-
-New queries require network access to tr.wikipedia.org. If the atlas request for İstanbul fails, a [dated, real capture](frontend/public/data/istanbul.json) appears with the label **Kayıtlı örnek**. Other failed queries display an error. Re-requesting data can return cached results for 90 seconds in prefix search, five minutes in discovery and ten minutes in the graph. The dashboard does not invent an offline worklist. When results are cached, the retrieval time stays unchanged. Bookmarks persist on this browser. The history panel only tracks this tab in memory. Browser history can separately retain visited titles.
-
-## Verify
-
-Run these checks with the virtual environment active and the JS dependencies installed. On Windows activation is optional if you substitute the virtual environment executable for `python`.
+**Linux · macOS**
 
 ```sh
-python -m pip check
-python -m ruff check backend tests scripts
-python -m ruff format --check backend tests scripts
-python -m pytest
-npm run check
-npm test
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+npm ci
 npm run build
-npx playwright install chromium
-npm run e2e
+.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
 ```
 
-On Windows with Edge installed, use `$env:PW_CHANNEL="msedge"` instead of installing Chromium. The browser suite starts its own server on port 8181. CI tests intercept API calls and run without Wikimedia. To measure real reads separately, run `python -m scripts.check_live`. Pass `--discovery` to also sample the six feeds and two filters serially. It prints results for manual inspection. The optional `--refresh-example` replaces the İstanbul capture. Check the revision and update [content credits](frontend/public/THIRD_PARTY.md) before committing a refresh.
+[Uygulamayı açın](http://127.0.0.1:8000/). Sunucuyu Ctrl+C ile durdurun.
 
-## Project guide
+## Geliştirme ve test
 
-| Document | Use |
-| --- | --- |
-| [Product requirements](docs/PRD.md) | Contributor goals, workflows, scope, measurements and safeguards |
-| [Research notes](docs/RESEARCH.md) | Related tools, sources, policy and compatibility findings |
-| [Architecture](docs/ARCHITECTURE.md) | API contract, sampling, tradeoffs and future data model |
-| [Roadmap](docs/ROADMAP.md) | Delivery phases and testable gates |
-| [Toolforge preparation](docs/TOOLFORGE.md) | Pending access, build checks, launch and rollback plan |
-| [Phase 2 evidence](docs/DISCOVERY.md) | Turkish source map, spot checks, measurements and screenshots |
-| [Validation](docs/VALIDATION.md) | Local measurements, independent review and gaps |
-| [AGENTS.md](AGENTS.md) | Engineering instructions |
+Python, FastAPI ve HTTPX ile Türkçe Vikipedi’nin MediaWiki API’sine erişilir. Arayüz React, TypeScript, Vite, Tailwind CSS ve Graphology kullanır.
 
-This checkout has no production deployment configured. The [GNU AGPL v3](LICENSE) covers VikiAtlas code. Wikipedia content, the Wikimedia Commons image, Inter and third-party software retain their [own licenses](frontend/public/THIRD_PARTY.md). Any served version must link to the corresponding source. This project has no Wikimedia Foundation endorsement.
+- Arka uç çalışırken ikinci terminalde `npm run dev` ile arayüzü geliştirin.
+- Sanal ortam etkinleştirildikten sonra `python -m pytest`, `npm run check`, `npm test`, `npm run build` ve `npm run e2e` komutlarını çalıştırın. İlk tarayıcı testi için `npx playwright install chromium` gerekir.
+- [Geliştirme kılavuzu](docs/DEVELOPMENT.md) kurulum, tüm denetimler ve isteğe bağlı canlı sorguları açıklar. [Belge dizini](docs/README.md) üzerinden mimariye, araştırmaya ve test sonuçlarına ulaşabilirsiniz.
+
+## Katkı ve güvenlik
+
+[Türkçe veya İngilizce destek isteyin](SUPPORT.md) · [Katkı kılavuzu](CONTRIBUTING.md) · [Davranış kuralları](CODE_OF_CONDUCT.md) · [Değişiklikler](CHANGELOG.md)
+
+[Güvenlik açıklarını özel olarak bildirin](SECURITY.md). Kayıtlı maddeler ve tercihler tarayıcıda kalır. Aramalar ve seçilen başlıklar sunucuya, gerektiğinde Wikimedia’ya iletilir. [Gizlilik ve kayıt sınırları](PRIVACY.md).
+
+VikiAtlas kodu [GNU AGPL v3](LICENSE) kapsamındadır. Ağ üzerinden sunulan değişikliklerin karşılık gelen kaynak kodu erişilebilir olmalıdır. [Türkçe Vikipedi](https://tr.wikipedia.org/) içeriği, Commons görseli, yazı tipi ve bağımlılıkların [kendi lisansları](frontend/public/THIRD_PARTY.md) vardır. VikiAtlas bağımsız, kâr amacı gütmeyen bir projedir. Wikimedia Vakfı ile kurumsal bağı yoktur ve Vakıf tarafından onaylanmamıştır.

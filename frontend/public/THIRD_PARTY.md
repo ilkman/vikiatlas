@@ -10,7 +10,9 @@
 
 ## Software
 
-VikiAtlas source is licensed under the GNU AGPL version 3. See [the repository](https://github.com/ilkman/vikiatlas). The production build includes [dependency notices](./licenses.md) and [Inter's license](./INTER-LICENSE.txt).
+VikiAtlas code and the project’s own V mark are distributed under [GNU AGPL version 3](https://github.com/ilkman/vikiatlas/blob/main/LICENSE). For the matching source of a hosted build follow **Kaynak kodu / Source code** in the application. This independent project is unaffiliated with the Wikimedia Foundation. Wikipedia and Wikimedia names identify the data source and remain trademarks of their respective owner.
+
+Vite generates `licenses.md` at the site root for bundled JavaScript, including React, Graphology, Radix UI components and [Lucide](https://lucide.dev/license) icons (ISC and the included Feather MIT notice). Keep it with the build. Inter variable webfonts (Latin and Latin Extended) are served locally under the [SIL Open Font License 1.1](./INTER-LICENSE.txt). Installed server and development packages retain their upstream license and notice files.
 
 The local button adapts the [shadcn/ui](https://github.com/shadcn-ui/ui) component. [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) provides styling utilities. Both are distributed under the MIT license.
 
@@ -36,9 +38,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-
 ## Contributor discovery and documentation
 
 Discovery displays Turkish Wikipedia page titles and evidence from public MediaWiki indexes. Each result links to the article revision and a current verification query. The revision links reach article history and contributors. Index membership can change. No article history or author list is stored by discovery.
 
-The documentation screenshots under docs/screenshots show real retrieved data from 24 December 2026. The atlas excerpt uses the İstanbul revision credited above. The home panorama uses the same credited photograph, cropped with a shaded overlay. Screenshots are documentation only and are excluded from the web bundle.
+The documentation screenshots under docs/screenshots show real retrieved data from 24 December 2026. The atlas excerpt uses the İstanbul revision credited above. The home panorama uses the same credited photograph, cropped with a shaded overlay. The README previews reuse these files. Preserve the excerpt, image and software credits when sharing them. Screenshots are documentation only and are excluded from the web bundle.

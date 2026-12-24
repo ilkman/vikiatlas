@@ -1,6 +1,6 @@
 # Delivery roadmap
 
-Progress is gated by evidence and available permissions. Thresholds for future milestones are proposed product decisions. Review them with the Turkish community. The local foundation and [Phase 2 discovery](DISCOVERY.md) are implemented. The public pilot remains gated independently.
+Progress is gated by evidence and available permissions. Thresholds for future milestones are proposed product decisions. Review them with the Turkish community. The local foundation and [Phase 2 discovery](DISCOVERY.md) are implemented. The [hosting checklist](TOOLFORGE.md) and [acceptance criteria](PRD.md) gate a public pilot independently. Phase numbers identify workstreams. Local discovery can be tested before hosting.
 
 | Phase and owner role | Deliverable | Exit evidence |
 | --- | --- | --- |
@@ -22,4 +22,4 @@ Progress is gated by evidence and available permissions. Thresholds for future m
 
 ## Stop and rollback conditions
 
-Exposure of credentials, private or suppressed data, unexplained edges or an accidental wiki write blocks release immediately. Stop the affected path, follow incident procedures and verify removal before restoration. For provider pressure, failed reconciliation, storage exhaustion or excessive lag, pause ingestion and show the last labeled safe result or an unavailable state. Revert to the previously verified image and data generation. Maintain read-only source handoff whenever safe.
+Exposure of credentials, private or suppressed data, unexplained edges or an accidental wiki write blocks release immediately. Stop the affected path, follow the [security policy](../SECURITY.md) and verify removal before restoration. For provider pressure, failed reconciliation, storage exhaustion or excessive lag, pause ingestion and show the last labeled safe result or an unavailable state. Revert to the previously verified image and data generation. Maintain read-only source handoff whenever safe.

@@ -35,7 +35,9 @@ export const kinds = ['mutual', 'outgoing', 'incoming'] as const
 export type Kind = (typeof kinds)[number]
 export type Neighbor = Article & { kind: Kind; degree: number }
 export const HOME = 'İstanbul'
-export const repository = 'https://github.com/ilkman/vikiatlas'
+const revision = import.meta.env.SOURCE_REVISION
+export const repository =
+  'https://github.com/ilkman/vikiatlas' + (revision ? '/tree/' + revision : '')
 export const photoUrl = 'https://commons.wikimedia.org/wiki/File:Wv_Istanbul_banner.jpg'
 export const articleUrl = (page: Article) => 'https://tr.wikipedia.org/?curid=' + page.id
 export const timestamp = (iso: string, lang: Language) =>

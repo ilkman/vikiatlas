@@ -1,0 +1,43 @@
+name: Hata bildirimi · Bug report
+description: Hata, erişilebilirlik sorunu veya hatalı kanıt. Report a bug, accessibility barrier or evidence mismatch.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Türkçe veya İngilizce yazın. Bu kayıt herkese açıktır. [Özel güvenlik bildirimi](https://github.com/ilkman/vikiatlas/security/advisories/new)
+        Use Turkish or English. This issue is public. Report vulnerabilities and data exposure privately.
+  - type: input
+    id: version
+    attributes:
+      label: Sürüm ve ortam · Version and environment
+      description: Sürüm, sistem ve tarayıcı. Provide version or commit, operating system and browser version. Omit machine and account names.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Tekrarlama adımları · Steps to reproduce
+      description: Güvenli bir örnek kullanın. Include the view, language, inputs and minimal steps using public or synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Beklenen ve gerçekleşen · Expected and actual behavior
+      description: Ne beklediniz, ne oldu? Include any error code and whether you can reproduce it.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Kanıt · Evidence
+      description: Uygunsa herkese açık sürüm numarası ve UTC zamanı. For data issues include a safe public revision ID, retrieval time in UTC and verification method. Redact screenshots and metadata.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Gizlilik · Privacy
+      options:
+        - label: Başlık ve içerik kişisel bilgi, parola, anahtar veya ham günlük içermiyor. I removed personal data, credentials, private paths and raw logs from the title, text and attachments.
+          required: true

@@ -1,15 +1,21 @@
 # Local validation · 24 December 2026
 
+## Repository checks
+
+The [development guide](DEVELOPMENT.md) describes the offline suite and its scope. The repository checks add 12 pytest cases for accidental private paths, key material, link resolution, missing files and unreferenced build assets. The browser suite adds a source-link check for the desktop footer and mobile help dialog. Earlier counts below describe the application at each milestone.
+
+A separate read-only review assessed both languages, evidence, data handling, contributor workflows and hosting readiness. It found ambiguous filter instructions and incomplete artifact checks. Both READMEs now name the supported tasks. Hosted verification checks the entry point, referenced assets and exact checkout URL. A local dirty checkout was rejected in hosted mode. Public reachability of the matching source remains an operator check.
+
 ## Phase 2 · Contributor Discovery Center
 
-See the [evidence audit and actual screenshots](DISCOVERY.md) for per-task revision checks, an alternate-title false positive, template noise, cost and timing. Tests below ran in the existing Python 3.14.4 virtual environment and Node 24.14.1 installation on Windows. Dependency pins are unchanged. The application version is 0.2.0.
+See the [evidence audit and actual screenshots](DISCOVERY.md) for per-task revision checks, an alternate-title false positive, template noise, cost and timing. Tests below ran on Windows with Python 3.14.4 and Node 24.14.1. See the [reproduction steps](DEVELOPMENT.md). The application version is 0.2.0.
 
 | Area | Observed result |
 | --- | --- |
 | Python | pip check, Ruff check and Ruff format check passed. 39 pytest cases cover API contracts, cache coalescing, rate windows, error handling, sampling, scope, revision drift, cookies, Unicode, incomplete negative evidence and malformed responses. |
 | Frontend | Prettier, 21 Vitest cases, strict TypeScript and production Vite build passed. Covered legacy routes, bad data, query encoding and direction parity. |
 | Security | npm audit and isolated pip-audit over the pinned requirements returned no known vulnerabilities. Inspected same-origin CSP, no-referrer, GET-only API, fixed destination, identifier handling, safe URL construction, plain text wiki labels and absence of browser-side third-party reads. No production proxy, penetration test or external security certification. |
-| Browser | 11 offline Playwright scenarios passed in headless Edge. The sandbox prevented the first Edge launch. The rerun used the normal host browser against the loopback test server. Covered previous atlas scenarios and discovery flow, filters, Back, loading, cancellation, refresh errors, stale and partial state, title injection, mobile reflow and dense list expansion. |
+| Browser | 11 offline Playwright scenarios passed in headless Edge. Covered previous atlas scenarios and discovery flow, filters, Back, loading, cancellation, refresh errors, stale and partial state, title injection, mobile reflow and dense list expansion. |
 | Accessibility | Axe returned no violations on the tested views, including the graph in both themes, home, red-link results and an expanded category result. Inspected 1440, 1366, 1280, 1024, 960, 390 and 320 px layouts. Automated width checks included 810 and 720 px. Physical devices, high zoom, screen readers and human comprehension remain unverified. |
 | Live | Separate local Edge session with server-side reads and no page requests to third parties. Verified home, Ankara, filtered Örümcekler, dark theme and graph/list evidence. The opt-in script succeeded on a complete run. The old İstanbul archive is unchanged. |
 
@@ -27,13 +33,13 @@ A separate read-only agent audited the foundation and changes with local files a
 
 Browser inspection separately identified long labels colliding with the center and an accessible name mismatch on an abbreviated title. Repositioned labels, added direction glyphs, exposed the complete focus title and included the abbreviation in the accessible name. Retested with a long Turkish label and a live sample. Extreme label lengths and small screens still favor the text view.
 
-No launch permission, community outreach, participant study, replica access or wiki write occurred. The proposed public accuracy and participant gates are outstanding.
+Public accuracy, accessibility and participant gates remain open. No participant study, replica access or wiki write was part of these tests.
 
 ## Foundation baseline · preserved for comparison
 
 ### Environment and scope
 
-Initial checkout was main at bf16ee8, containing README and the AGPL license, with origin set to [ilkman/vikiatlas](https://github.com/ilkman/vikiatlas). Windows, PowerShell 7.7, Python 3.14.4, Node 24.14.1 and npm 11.11.0. Docker and the MariaDB CLI were absent. This pilot needs neither. A local virtual environment and lockfile-based npm install were used. Tests exercised the built frontend through FastAPI on loopback. No credential, Toolforge login or deployment was needed.
+[Foundation](https://github.com/ilkman/vikiatlas/pull/1) on Windows with PowerShell 7.7, Python 3.14.4, Node 24.14.1 and npm 11.11.0. Tests used a Python virtual environment, lockfile-based npm install and the built frontend through FastAPI on loopback.
 
 ### Results
 
@@ -64,7 +70,7 @@ The two local font files and 119,496-byte Commons thumbnail are separate assets.
 
 ### Independent review
 
-A separate read-only reviewer inspected implementation and dependencies, reproduced a malformed upstream failure with mock transport and checked the recorded graph using Graphology. The fixture contained 14 mutual, 6 outgoing and 4 incoming neighbors. Its 38 directed center links and 52 directed peer links reconcile to 90. The reviewer did not access Wikimedia or run browser tests. The implementer made and verified the following changes.
+A separate read-only reviewer inspected implementation and dependencies, reproduced a malformed upstream failure with mock transport and checked the recorded graph using Graphology. The fixture contained 14 mutual, 6 outgoing and 4 incoming neighbors. Its 38 directed center links and 52 directed peer links reconcile to 90. The reviewer did not access Wikimedia or run browser tests.
 
 | Finding | Resolution and evidence |
 | --- | --- |

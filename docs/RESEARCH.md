@@ -1,6 +1,6 @@
 # Research and decision record
 
-Reviewed during the local foundation build on 24 December 2026. Links are primary project documentation or community pages. Recheck mutable limits and policy before launch. The comparisons are desk research. No adoption statistics, interviews or endorsements are implied.
+Evidence reviewed on 24 December 2026. See [architecture decisions](ARCHITECTURE.md) and [validation](VALIDATION.md). Links are primary project documentation or community pages. Recheck mutable limits and policy before launch. The comparisons are desk research. No adoption statistics, interviews or endorsements are implied.
 
 ## Existing workflows
 
@@ -43,7 +43,6 @@ A promising gap is the short path from an article to an understandable set of re
 | [FastAPI and Uvicorn](https://fastapi.tiangolo.com/deployment/manually/) | ASGI locally verified. [Toolforge Build Service](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Building_container_images) supports ASGI and compiling static assets with Node. The actual buildpack/runtime combination is untested. |
 | [ToolsDB](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB) and [Jobs](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Jobs) | Shared MariaDB suits small application tables. Plan offsite backup and restore checks for non-rebuildable state. Jobs fit refresh and stream workers. No database or scheduler in the pilot. |
 | [pytest](https://docs.pytest.org/en/stable/getting-started.html), [Vitest](https://vitest.dev/guide/), [Playwright](https://playwright.dev/docs/intro) and GitHub Actions | Local suites run with isolated upstream responses. Linux CI uses [checkout](https://github.com/actions/checkout), [setup-python](https://github.com/actions/setup-python) and [setup-node](https://github.com/actions/setup-node) pinned to release commits following [GitHub's security guidance](https://docs.github.com/en/actions/reference/security/secure-use). |
-
 
 ## Phase 2 · Turkish maintenance conventions
 

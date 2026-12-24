@@ -15,6 +15,20 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+test('source link is available in the footer and help on small screens', async ({ page }) => {
+  await page.goto('/#/atlas')
+  const source = page.locator('footer a').filter({ hasText: 'Kaynak kodu' })
+  await expect(source).toBeVisible()
+  const sha = process.env.VIKIATLAS_EXPECT_REVISION
+  const url = 'https://github.com/ilkman/vikiatlas' + (sha ? '/tree/' + sha : '')
+  await expect(source).toHaveAttribute('href', url)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Yardım ve kaynaklar' }).click()
+  const link = page.getByRole('dialog').getByRole('link', { name: /Kaynak kodu/ })
+  await expect(link).toBeVisible()
+  await expect(link).toHaveAttribute('href', url)
+})
+
 test('filters and list match the directed graph and support keyboard selection', async ({
   page,
 }) => {

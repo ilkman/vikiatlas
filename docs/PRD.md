@@ -10,6 +10,8 @@ The main product hypothesis is that understanding a small neighborhood before su
 
 ## People and tasks
 
+The table includes future use cases. F1–F7 and D1–D7 define the implemented scope. Patrol, shared lists and change tracking remain on the [roadmap](ROADMAP.md).
+
 | Person | Starting question | Successful handoff |
 | --- | --- | --- |
 | New editor with a topic | Where can I contribute without knowing project jargon? | Understand one link, find a connected article and read its history or sources. |
@@ -87,4 +89,4 @@ Additional opportunities include **link rescue** after a move, **source reuse di
 | Does it fit shared infrastructure? | Bounded requests, cached p95 below 100 ms locally, JS ≤160 kB gzip and CSS ≤20 kB gzip. | Reproducible local checks, then controlled measurements on authorized infrastructure. |
 | Are suggestions useful? | Before enabling recommendations, at least 40 of 50 independently checked suggestions per type are actionable, with zero severe safety findings. | Turkish maintainers review examples, report disagreements and false-positive causes. |
 
-These thresholds are proposed gates. No participant research or production telemetry has occurred. Anonymous access and source inspection stay free. No paid dependency, ads, third-party tracking, wiki writing, sanctions, automated moderation, identity linking or social ranking. The first release intentionally excludes accounts, private data, bulk indexing, continuous jobs and external notifications.
+These thresholds are proposed gates. No participant research or production telemetry has occurred. Anonymous access and source inspection stay free. No paid dependency, ads, third-party tracking, wiki writing, sanctions, automated moderation, identity linking or social ranking. The local pilot excludes accounts, private data, bulk indexing, continuous jobs and external notifications.

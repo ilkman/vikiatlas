@@ -1,6 +1,6 @@
 # Phase 2 · Contributor Discovery Center
 
-Local review on 24 December 2026, based on the [foundation merge](https://github.com/ilkman/vikiatlas/commit/65e5459). Turkish Wikipedia is the only project. The tool presents evidence for an editor to check. It cannot determine whether a claim is true, whether a source supports it, or whether a subject should have its own article.
+Local review on 24 December 2026, based on the [foundation merge](https://github.com/ilkman/vikiatlas/commit/65e5459). See [research](RESEARCH.md) for the selection rules and [validation](VALIDATION.md) for regression results. Turkish Wikipedia is the only project. The tool presents evidence for an editor to check. It cannot determine whether a claim is true, whether a source supports it, or whether a subject should have its own article.
 
 ## Working application
 
