@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -16,7 +17,10 @@ from .mediawiki import MediaWiki, Problem
 async def lifespan(app: FastAPI):
     async with httpx.AsyncClient(timeout=6, follow_redirects=False) as client:
         app.state.wiki = MediaWiki(client)
-        yield
+        try:
+            yield
+        finally:
+            await app.state.wiki.close()
 
 
 app = FastAPI(
@@ -102,6 +106,40 @@ async def discover(
         300,
         lambda: atlas.checked(atlas.Discovery, provider.discover(kind, scope, term, offset)),
     )
+
+
+async def activity(wiki: MediaWiki):
+    return await wiki.cached(
+        ("radar",), 15, lambda: atlas.checked(atlas.Activity, atlas.activity(wiki))
+    )
+
+
+@app.get("/api/radar", response_model=atlas.Activity)
+async def radar(request: Request):
+    return await activity(request.app.state.wiki)
+
+
+@app.get("/api/radar/revision", response_model=atlas.Inspection)
+async def inspection(request: Request, rcid: Annotated[int, Query(gt=0, le=2**53 - 1)]):
+    try:
+        async with asyncio.timeout(22):
+            return await inspect_event(request.app.state.wiki, rcid)
+    except TimeoutError as exc:
+        raise Problem(504, "timeout") from exc
+
+
+async def inspect_event(wiki: MediaWiki, rcid: int):
+    snapshot = await activity(wiki)
+    for event in snapshot["items"]:
+        if event["rcid"] == rcid and event["revision"]:
+            return await wiki.cached(
+                ("radar", rcid),
+                0,
+                lambda event=event: atlas.checked(
+                    atlas.Inspection, atlas.inspect_revision(wiki, event)
+                ),
+            )
+    raise Problem(404, "missing")
 
 
 dist = Path(__file__).resolve().parents[1] / "dist"

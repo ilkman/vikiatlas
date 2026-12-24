@@ -1,6 +1,7 @@
 """A process-wide budget for reads from one public MediaWiki origin."""
 
 import asyncio
+import json
 import math
 import time
 from collections import OrderedDict, deque
@@ -55,10 +56,11 @@ class Window:
             for op in ("search", "graph", "discover")
             if op != name
         )
-        if len(self.calls) >= self.maximum - reserve:
-            raise Problem(
-                429, "busy", max(1, math.ceil(60 - (time.monotonic() - self.calls[0][0])))
-            )
+        # Radar spends shared capacity only. Bound previews even on an idle process.
+        capped = name == "radar" and used.count(name) >= max(1, self.maximum // 4)
+        if capped or len(self.calls) >= max(1, self.maximum - reserve):
+            first = next(t for t, op in self.calls if not capped or op == name)
+            raise Problem(429, "busy", max(1, math.ceil(60 - (time.monotonic() - first))))
         self.calls.append((time.monotonic(), name))
 
 
@@ -72,6 +74,12 @@ class MediaWiki:
         self.pending: dict[tuple, asyncio.Task[Payload]] = {}
         self.cache: OrderedDict[tuple, tuple[float, Payload]] = OrderedDict()
 
+    async def close(self) -> None:
+        pending = list(self.pending.values())
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
+
     async def cached(self, key: tuple, ttl: int, load: Callable[[], Awaitable[Payload]]) -> Payload:
         self.inbound.take(key[0])
         for k, (expiry, _) in list(self.cache.items()):
@@ -82,7 +90,8 @@ class MediaWiki:
             return self.cache[key][1]
         if key in self.pending:
             return await asyncio.shield(self.pending[key])
-        if len(self.pending) >= 8 or sum(k[0] == key[0] for k in self.pending) >= 5:
+        limit = 3 if key[0] == "radar" else 5
+        if len(self.pending) >= 8 or sum(k[0] == key[0] for k in self.pending) >= limit:
             raise Problem(429, "busy", 5)
         task = asyncio.create_task(self._load(key, ttl, load))
         self.pending[key] = task
@@ -95,7 +104,8 @@ class MediaWiki:
         try:
             async with asyncio.timeout(22):
                 data = await load()
-                self.cache[key] = (time.monotonic() + ttl, data)
+                if ttl:
+                    self.cache[key] = (time.monotonic() + ttl, data)
                 if len(self.cache) > 256:
                     self.cache.popitem(last=False)
                 return data
@@ -127,10 +137,18 @@ class MediaWiki:
         retry = 0
         try:
             self.client.cookies.clear()
-            response = await self.client.get(API, params=query, headers={"User-Agent": USER_AGENT})
-            retry = retry_seconds(response.headers.get("retry-after"))
+            async with self.client.stream(
+                "GET", API, params=query, headers={"User-Agent": USER_AGENT}
+            ) as response:
+                retry = retry_seconds(response.headers.get("retry-after"))
+                if response.status_code == 200:
+                    body = bytearray()
+                    async for chunk in response.aiter_bytes(65536):
+                        body.extend(chunk)
+                        if operation.get() == "radar" and len(body) > 1024 * 1024:
+                            raise Problem(502, "upstream")
             if response.status_code == 200:
-                data = response.json()
+                data = json.loads(body)
                 if not isinstance(data, dict):
                     raise Problem(502, "upstream")
                 code = data.get("error", {}).get("code")
@@ -151,7 +169,7 @@ class MediaWiki:
                 retry = max(5, retry)
         except httpx.TransportError:
             pass
-        except (ValueError, AttributeError) as exc:
+        except (httpx.DecodingError, ValueError, TypeError, RecursionError, AttributeError) as exc:
             raise Problem(502, "upstream") from exc
 
         delay = max(retry, 2**attempt)

@@ -15,6 +15,7 @@ import {
   Moon,
   NotebookPen,
   PanelRightOpen,
+  Radar,
   RefreshCw,
   SlidersHorizontal,
   Sun,
@@ -39,6 +40,8 @@ import { useArticle } from './useArticle'
 import { Search } from './Search'
 import { Button } from './ui/button'
 import { Workspace } from './Discovery'
+import { RadarDesk } from './Radar'
+import { initial } from './radarModel'
 import { atlasLink, discoveryLink, feed, useRoute } from './routes'
 import { useExpired } from './useDiscovery'
 
@@ -52,6 +55,7 @@ export function App() {
   const [saved, setSaved] = useState(readBookmarks)
   const [warning, setWarning] = useState(false)
   const route = useRoute()
+  const [filters, setFilters] = useState(initial)
   const exploring = route.module === 'explore'
   const { state, loading, error, navigate, retry, history, clear } = useArticle(
     exploring ? route.title : undefined,
@@ -162,6 +166,7 @@ export function App() {
               ['home', House, '#/'],
               ['discover', NotebookPen, discoveryLink()],
               ['explore', Compass, atlasLink(state?.data.center.title)],
+              ['radar', Radar, '#/radar'],
             ] as const
           ).map(([name, Icon, url]) => (
             <a
@@ -238,7 +243,9 @@ export function App() {
           </Button>
         </div>
       </header>
-      {!exploring ? (
+      {route.module === 'radar' ? (
+        <RadarDesk t={t} lang={lang} filters={filters} setFilters={setFilters} />
+      ) : !exploring ? (
         <Workspace
           {...{
             t,

@@ -47,6 +47,8 @@ The [verify job](../.github/workflows/ci.yml) checks fetched history with a chec
 
 ## Explicit live checks
 
+For activity alone run `python -m scripts.check_live --radar`. It reads one bounded window and, if available, one small article edit with its parent. It prints counts and timings without titles or excerpts. The 30 local repeats check cache reuse. Use the synthetic `tests/test_radar.py` replay and `frontend/src/radar.test.ts` for interruption drills. Never replay against a live provider.
+
 `python -m scripts.check_live` makes real reads. Add `--discovery` to inspect six feeds and two filters serially. Run sparingly and never load test Wikimedia. Inspect revision IDs and source changes independently before updating [validation results](VALIDATION.md).
 
 The optional `--refresh-example` replaces the [dated İstanbul capture](../frontend/public/data/istanbul.json). Inspect the file for suppressed or unwanted data, verify the revision, update [credits](../frontend/public/THIRD_PARTY.md) and rerun tests. Historical screenshots may refer to a different revision. Preserve those credits independently.

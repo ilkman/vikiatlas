@@ -6,7 +6,10 @@ export type Task = (typeof tasks)[number]
 export type Scope = 'all' | 'topic' | 'category'
 export type Selection = { kind: Task; scope: Scope; q: string; offset: number }
 type Route =
-  { module: 'home' } | { module: 'explore'; title: string } | ({ module: 'discover' } & Selection)
+  | { module: 'radar' }
+  | { module: 'home' }
+  | { module: 'explore'; title: string }
+  | ({ module: 'discover' } & Selection)
 
 export function feed(
   kind: Task,
@@ -30,6 +33,7 @@ export function parseRoute(hash: string): Route {
   if (!hash || hash === '#/' || hash === '#') return { module: 'home' }
   const [path, params] = hash.slice(1).split('?')
   const p = new URLSearchParams(params)
+  if (path === '/radar') return { module: 'radar' }
   if (path === '/atlas') return { module: 'explore', title: p.get('title') || HOME }
   if (path === '/discover') {
     const kind = tasks.find((k) => k === p.get('kind')) ?? 'citations'
