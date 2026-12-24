@@ -17,6 +17,10 @@ Progress is gated by evidence and available permissions. Thresholds for future m
 
 The [local activity workspace](RADAR.md) uses overlapping reads on demand. The [synthetic replay and local tests](VALIDATION.md) cover deduplication and recovery. The hosted p95 event-to-display gate remains open. Measure acquisition to first available notification separately from the reader’s decision to accept rows. Include clipped windows and outages in the report. Require authorized observation, documented removals and sustainable quotas before considering a continuous worker. Topic feeds and durable replay remain proposals.
 
+### Phase 4 status
+
+The [local snapshot network](NETWORK.md) supports a full dated trwiki import, bounded exploration, directed paths and local reconciliation experiments. [Validation](VALIDATION.md#phase-4--snapshot-network) covers matched partition checksums, exclusions, a 100-item sitelink audit and SVG versus WebGL primitives. Keep the milestone open for approved storage, multilingual gap comparisons, traffic windows, production reconciliation, real-device testing and contributor research. No hosting or continuous update claim follows from a local import.
+
 ## Next decisions
 
 1. Extend the initial three-title check to the 20-title panel. Independently audit inbound and peer edges, template leakage, alias losses and precision of red-link repair suggestions. Include direct markup, redirects, short leads and malformed wikitext.

@@ -88,7 +88,11 @@ test('filters, paging, empty results, legacy deep links and Back', async ({ page
   await expect(page.locator('#term')).toHaveValue('İzmir')
   await page.locator('.work-row .row-tools a').first().click()
   await expect(page.locator('.hub')).toBeVisible()
-  await page.locator('.article-link').last().click()
+  await expect(page.locator('.article-link[href^="#/network"]')).toHaveAttribute(
+    'href',
+    '#/network?view=article&id=' + article.id,
+  )
+  await page.locator('.article-link[href*="kind=red"]').click()
   await expect(page.locator('#term')).toHaveValue('İstanbul')
   await page.goBack()
   await expect(page.locator('.hub')).toBeVisible()

@@ -21,6 +21,14 @@ The browser loads resources from the same origin. Following a link to Wikipedia,
 2. On a cache miss the [backend](backend/mediawiki.py) requests public data over HTTPS from [Turkish Wikipedia](https://tr.wikipedia.org/w/api.php). Wikimedia can see the server’s outgoing address, project User-Agent and query parameters, including derived article titles. When run locally the outgoing address can be your own. Browser cookies, credentials and client IP headers are not forwarded. A shared request can finish after you leave. See the [Wikimedia privacy policy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy).
 3. API responses use `Cache-Control: no-store`. Separately, one server process shares up to 256 successful results and normalized request keys. Searches can be reused for 90 seconds, discovery for five minutes and graphs for ten. Expiry prevents reuse. Removal happens on subsequent cache access, eviction or process exit. Rate limits count operations and times without visitor IDs. There is no application database or durable query history.
 
+## Bilgi ağı · Local snapshots
+
+**Bilgi ağı** sorguları yerel veritabanında çalışır. Vikipedi’ye veya diğer modüllere geçtiğinizde güncel sorgular yapılabilir. Dökümleri ve veritabanını özel bir dizinde tutun.
+
+The [optional importer](docs/NETWORK.md) stores public structural data. Dumps and staging can include unrelated namespaces, user-page titles, missing titles, binary sort keys and material that later disappears. Restrict local access. The serving database keeps only derived article data, resolved aliases, category titles and memberships, revision and item IDs, counts, provenance and links. Titles can identify people. No visitor queries are written to it. Remove raw files and stale generations when no longer needed. Disable and purge affected copies on suppression or removal concerns, including screenshots and backups. A snapshot cannot automatically detect later removals.
+
+The server reads a configured file for network searches, filters and paths. These same-origin GET requests can expose terms, numeric IDs and snapshot versions to intermediaries. No browser query is forwarded by this endpoint. Downloading dumps or explicitly running the separate Wikidata audit discloses the operator’s address and requested files or public item IDs to Wikimedia. The small replay experiment uses private local input and keeps results in process memory only.
+
 ## VikiRadar
 
 - While visible and running, the tab periodically requests the same public activity window as every other tab. Filter text stays in application memory until changed or reloaded. Leaving the module discards the activity view. Filters survive in-app navigation. The browser keeps at most two samples of up to 200 rows each. It drops missing rows on reconciliation and clears an unrefreshed sample after roughly two minutes. Timers may be delayed while a device sleeps.

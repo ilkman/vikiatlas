@@ -14,6 +14,12 @@ Recent activity and public log metadata come from [Turkish Wikipedia](https://tr
 
 ## Software
 
+### Optional snapshot data
+
+The [Turkish Wikipedia dumps](https://dumps.wikimedia.org/trwiki/) are separate downloads. The network derives link groups, counts and paths from Wikipedia contributors’ public records. Follow each linked article and its history for attribution. Check [Wikimedia dump reuse guidance](https://dumps.wikimedia.org/legal.html) and the applicable [CC BY-SA terms](https://creativecommons.org/licenses/by-sa/4.0/) before sharing content. Linked [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) structured data is available under CC0. No snapshot database or event feed is distributed with this code.
+
+### Application
+
 VikiAtlas code and the project’s own V mark are distributed under [GNU AGPL version 3](https://github.com/ilkman/vikiatlas/blob/main/LICENSE). For the matching source of a hosted build follow **Kaynak kodu / Source code** in the application. This independent project is unaffiliated with the Wikimedia Foundation. Wikipedia and Wikimedia names identify the data source and remain trademarks of their respective owner.
 
 Vite generates `licenses.md` at the site root for bundled JavaScript, including React, Graphology, Radix UI components and [Lucide](https://lucide.dev/license) icons (ISC and the included Feather MIT notice). Keep it with the build. Inter variable webfonts (Latin and Latin Extended) are served locally under the [SIL Open Font License 1.1](./INTER-LICENSE.txt). Installed server and development packages retain their upstream license and notice files.

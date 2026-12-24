@@ -2,6 +2,12 @@
 
 **Readiness checklist for a future operator.** Hosting requires an authorized tool, approved access and an explicit deployment decision. This repository configures no public deployment. See [development](DEVELOPMENT.md), [privacy](../PRIVACY.md) and [release gates](ROADMAP.md).
 
+## Snapshot gate
+
+Keep the [network](NETWORK.md) local. [Toolforge Jobs](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Jobs) documents 0.1 CPU and 512 MiB defaults and shared quotas with web services. Check actual `toolforge jobs quota`, CPU throttling, timeouts, temporary space and mounts before proposing a one-off job. The published quota example is no grant. A preliminary trial budget would be one CPU, 1 GiB memory and at least 10 GB of private fast storage with room for rollback and external sorts. Measure peak usage, disk contention, restart behavior and request latency again on any proposed platform.
+
+The [Toolforge storage example](https://wikitech.wikimedia.org/wiki/Help:Toolforge/My_first_Ruby_on_Rails_tool) discourages production SQLite on NFS. [ToolsDB](https://wikitech.wikimedia.org/wiki/Help:Toolforge/ToolsDB) suggests alternatives above 25 GB. Local file size does not establish MariaDB index size, throughput or approval. Consider separately approved immutable local copies or a measured indexed subset. Require operator review of [Cloud Services terms §7.2](https://wikitech.wikimedia.org/wiki/Wikitech:Cloud_Services_Terms_of_use), retention, takedown, query logging and contention. No public workload or resource allocation was tested.
+
 ## Proposed artifact
 
 One build-service image should compile the Vite frontend from root [package.json](../package.json), install the Python runtime from [requirements.txt](../requirements.txt) and run the [Procfile](../Procfile) web process. Uvicorn listens on port 8000 inside the container, single worker. On a developer machine bind only to loopback as in the [README](../README.md). No persistent disk, shared NFS, job, OAuth secret, wiki credentials or database are needed at this phase.

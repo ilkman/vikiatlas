@@ -1,4 +1,5 @@
 import asyncio
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -9,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import atlas
+from . import atlas, snapshot
 from .mediawiki import MediaWiki, Problem
 
 
@@ -61,6 +62,11 @@ async def invalid(request: Request, exc: RequestValidationError):
 @app.get("/api/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/api/network", response_model=atlas.NetworkResult, response_model_exclude_unset=True)
+def network(query: Annotated[atlas.MapQuery, Query()]):
+    return snapshot.read(os.getenv("VIKIATLAS_SNAPSHOT"), query)
 
 
 Term = Annotated[str, Query(min_length=1, max_length=255)]

@@ -6,6 +6,7 @@ export type Task = (typeof tasks)[number]
 export type Scope = 'all' | 'topic' | 'category'
 export type Selection = { kind: Task; scope: Scope; q: string; offset: number }
 type Route =
+  | { module: 'network'; params: URLSearchParams }
   | { module: 'radar' }
   | { module: 'home' }
   | { module: 'explore'; title: string }
@@ -33,6 +34,7 @@ export function parseRoute(hash: string): Route {
   if (!hash || hash === '#/' || hash === '#') return { module: 'home' }
   const [path, params] = hash.slice(1).split('?')
   const p = new URLSearchParams(params)
+  if (path === '/network') return { module: 'network', params: p }
   if (path === '/radar') return { module: 'radar' }
   if (path === '/atlas') return { module: 'explore', title: p.get('title') || HOME }
   if (path === '/discover') {

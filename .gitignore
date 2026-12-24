@@ -29,6 +29,9 @@ secrets.*
 *.tsbuildinfo
 *.sqlite*
 *.sql.gz
+*.jsonl
+sha1sums.txt
+*.sqlite-journal
 .playwright/
 blob-report/
 *.har

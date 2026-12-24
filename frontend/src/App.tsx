@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Dialog, Popover } from 'radix-ui'
 import {
   Bookmark,
@@ -46,6 +46,17 @@ import { atlasLink, discoveryLink, feed, useRoute } from './routes'
 import { useExpired } from './useDiscovery'
 
 type Modal = 'saved' | 'history' | 'help'
+const Network = lazy(() =>
+  import('./Network').catch(() => ({
+    default: ({ t }: { t: typeof translations.tr }) => (
+      <main tabIndex={-1}>
+        <p role="alert">
+          {t.failed} <a href={atlasLink()}>{t.explore}</a>
+        </p>
+      </main>
+    ),
+  })),
+)
 const narrowScreen = matchMedia('(max-width: 800px)')
 
 export function App() {
@@ -166,6 +177,7 @@ export function App() {
               ['home', House, '#/'],
               ['discover', NotebookPen, discoveryLink()],
               ['explore', Compass, atlasLink(state?.data.center.title)],
+              ['network', Waypoints, '#/network'],
               ['radar', Radar, '#/radar'],
             ] as const
           ).map(([name, Icon, url]) => (
@@ -243,7 +255,22 @@ export function App() {
           </Button>
         </div>
       </header>
-      {route.module === 'radar' ? (
+      {route.module === 'network' ? (
+        <Suspense
+          fallback={
+            <main tabIndex={-1}>
+              <p role="status">{t.loading}</p>
+            </main>
+          }
+        >
+          <Network
+            t={t}
+            lang={lang}
+            params={route.params}
+            radar={(title) => setFilters({ ...initial, title })}
+          />
+        </Suspense>
+      ) : route.module === 'radar' ? (
         <RadarDesk t={t} lang={lang} filters={filters} setFilters={setFilters} />
       ) : !exploring ? (
         <Workspace
