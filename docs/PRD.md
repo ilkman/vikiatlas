@@ -1,0 +1,76 @@
+# Product requirements
+
+**VikiAtlas · Turkish Wikipedia · Foundation / local pilot**
+
+## Outcome
+
+A contributor should be able to start with a familiar subject, identify a connected page worth reading, understand why the pages are connected, and check the evidence on Wikipedia. Over time, the same path should support choosing a maintenance task, coordinating with others and checking the outcome. The work belongs to the Wikimedia community. Editorial decisions and publication remain on the wiki.
+
+The main product hypothesis is that understanding a small neighborhood before suggesting a task helps editors choose useful work. This has not been validated with Turkish contributors. The current build tests the data path and interaction model. It makes no claim to quantify content quality.
+
+## People and tasks
+
+| Person | Starting question | Successful handoff |
+| --- | --- | --- |
+| New editor with a topic | Where can I contribute without knowing project jargon? | Understand one link, find a connected article and read its history or sources. |
+| Subject specialist | Which pages cover this topic and what might be missing? | Compare neighborhoods, validate a topic gap against existing titles, redirects and sources. |
+| Maintainer or patroller | Which recent changes deserve a second look? | Inspect provenance and open the correct revision diff with wiki permissions intact. |
+| WikiProject organizer | What can our group address together? | Share a reproducible worklist, avoid duplicate work and retire completed items. |
+| Returning contributor | What changed since my last visit? | Reopen a topic, see what is stale and choose what to follow. |
+
+First audience is Turkish-speaking contributors using desktop keyboards, mobile touch or assistive technology. English UI is available for collaborators. Future project support must separate interface locale, content language and source wiki.
+
+## Pilot scope and acceptance
+
+| ID | Behavior | Acceptance |
+| --- | --- | --- |
+| F1 | Find a mainspace article | After a 350 ms pause, fetch title-prefix suggestions. At most eight per page with previous/next through 80. Keyboard navigation, direct title submission, Turkish dotted İ, empty results and errors work. New input supersedes old requests. |
+| F2 | Understand a neighborhood | Resolve the center and show ≤24 sampled neighbors with actual edge evidence. Distinguish outgoing, incoming and mutual relative to the center. Show linked titles and sampled directed counts. Hide self-links, missing targets and non-articles. |
+| F3 | Explore without losing context | Activate a node or row to center it. Back, Forward, direct URL and a copy-link action support handoff. Drag, zoom, reset and expand work. Direction filters and the peer-link control update both views and visible counts. |
+| F4 | Read and verify | Provide a text alternative listing relative direction and expandable peer details. Show a short attributed extract when available, source article, revision link, timestamp, sampling explanation and archive status. Articles without extracts remain usable. |
+| F5 | Resume privately | Save and remove titles on the device. Offer clearable in-memory history of up to 30 unique pages. No registration. Storage failure leaves browsing available. A browser history entry is independent of this list. |
+| F6 | Recover | On failed navigation keep the previous labeled graph and offer retry or return. For İstanbul only, allow a visibly archived example. Display partial status if verification is truncated. An isolated page has zero neighbors and navigation remains available. |
+| F7 | Operate in either language and theme | Turkish by default. Localized display dates, translated chrome, preserved article spelling, light/dark controls, responsive sheet and keyboard operation. Users can inspect the graph as text at narrow widths. |
+
+A connection means a page link recorded by MediaWiki. A mutual relationship counts as two directed links. Layout distance, color and size do not imply reliability, readership or editorial priority. A page missing from the sample is unknown. A lack of a reverse link in a partial result is inconclusive. The graph omits red links deliberately until absence can be classified correctly.
+
+### Example journey
+
+Search for Ankara, choose the main article, toggle **Giden**, inspect an outgoing title and open the same result in **Liste**. Follow the article, inspect its short extract, open the source in a new tab and use Back to resume the previous graph. A copied link identifies the center. Reopening it may produce different neighbors after edits. A reproducible historical worklist will require a snapshot identifier.
+
+## What comes after the pilot
+
+Priority reflects value hypotheses and dependency cost. The [roadmap](ROADMAP.md) defines promotion criteria.
+
+| Priority | Capability | Required evidence or guardrail |
+| --- | --- | --- |
+| 1 | Red links, missing pages and orphan discovery | List referring articles, namespace, observation time and counts of distinct sources. Resolve redirects, case variants, moves, disambiguation and creation since capture before suggesting work. Require independent notability and source checks. |
+| 1 | Maintenance and citations | Identify recognized local maintenance templates and reference gaps with section or revision evidence. Offer source-search links and DOI/ISBN checks. Mark unknown availability. A matched identifier cannot establish that a source supports a claim. |
+| 1 | Reproducible lists | Share a public query with wiki, filters, retrieval window and method version. Support TSV export of public page identifiers, with spreadsheet-safe escaping and attribution. Let editors exclude navigation-template noise. |
+| 2 | Change monitoring and patrol | Provide a filtered recent-changes queue with diff links, last confirmed time, gap detection, catch-up and deduplication. Hide suppressed records. Avoid labels implying guilt or contributor risk. |
+| 2 | Trend and gap analysis | Compare time ranges of pageviews and revisions, flag unavailable days and show article moves. Compare Wikidata sitelinks across languages, separating ambiguous or unlinked entities from confirmed absence. |
+| 2 | Comprehensive atlas | Build reproducible project-wide coverage indices and stream small neighborhoods or aggregates on demand. Support explainable paths and partitions. Expose snapshot dates, unresolved edges and estimated coverage. |
+| 3 | Personal workspace | Start with browser-only lists. Gate OAuth, watchlist reads, activity summaries and optional notifications on approved scopes, privacy review, deletion and revocation tests. Keep private watchlist data out of public caches. |
+| 3 | Collaboration | Coordinate opt-in WikiProject queues, claims with expiry, notes, conflicts and completion checks. Provide a reporting process and steward ownership before accepting shared content. Link decisions to existing wiki discussion processes. |
+| 3 | Responsible assistance | Explain signals, show conflicting evidence, uncertainty and applicability. Allow dismissals and correction reports. Never invent references, rank people by inferred ability or automatically post edits. |
+
+Additional opportunities include **link rescue** after a move, **source reuse discovery** across related articles with manual claim verification and **staleness review** of old high-interest pages. Start with a manually audited list per hypothesis. Suppress sensitive personal inferences and avoid amplifying poorly sourced claims about living people. Do not equate activity or view counts with importance.
+
+## Experience and accessibility
+
+- The graph should own the largest surface. Keep search, filters, legend and camera controls within easy reach. Retain one article inspector and an equivalent list. On phones the inspector becomes a dismissible dialog.
+- Keep a stable visual grammar. Blue marks mutual links, teal marks outgoing links and amber marks incoming links. Include text labels and directional icons. Thin peer paths show adjacency. Give the central page visual priority and keep node positions deterministic for a fixed sample.
+- Target [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Ensure visible focus, meaningful labels, no dependence on color or dragging alone, reduced motion and keyboard access. Before a public pilot test screen readers, contrast, zoom and 320 px reflow manually. Automated scans alone cannot establish conformance.
+- Keep new strings in a typed locale dictionary. Format dates in the user's locale, expose machine timestamps in the API and distinguish source dates from last retrieval. Future right-to-left languages require a layout and bidirectional text review.
+
+## Measurement and boundaries
+
+| Indicator | Target for pilot decision | Collection method |
+| --- | --- | --- |
+| Can a contributor find and inspect a source? | At least 4 of 5 participants reach an intended source within 90 seconds. | Facilitated sessions with consent and anonymous task totals, outside the app. |
+| Is the graph understood? | At least 4 of 5 explain mutual versus incoming and recognize a sample. | Ask for an explanation without prompting. Count misunderstandings. |
+| Can editors verify evidence? | No invented edges in audited unchanged pages. Every derived signal has source, method and time. | Manual comparison with independent API queries. Record moves and revision drift separately. |
+| Does it fit shared infrastructure? | Bounded requests, cached p95 below 100 ms locally, JS ≤160 kB gzip and CSS ≤20 kB gzip. | Reproducible local checks, then controlled measurements on authorized infrastructure. |
+| Are suggestions useful? | Before enabling recommendations, at least 40 of 50 independently checked suggestions per type are actionable, with zero severe safety findings. | Turkish maintainers review examples, report disagreements and false-positive causes. |
+
+These thresholds are proposed gates. No participant research or production telemetry has occurred. Anonymous access and source inspection stay free. No paid dependency, ads, third-party tracking, wiki writing, sanctions, automated moderation, identity linking or social ranking. The first release intentionally excludes accounts, private data, bulk indexing, continuous jobs and external notifications.

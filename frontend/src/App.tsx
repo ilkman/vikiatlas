@@ -1,0 +1,491 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Dialog, Popover } from 'radix-ui'
+import {
+  Bookmark,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  CodeXml,
+  Compass,
+  Globe2,
+  History,
+  List,
+  LoaderCircle,
+  Moon,
+  PanelRightOpen,
+  RefreshCw,
+  SlidersHorizontal,
+  Sun,
+  Waypoints,
+  X,
+} from 'lucide-react'
+import {
+  HOME,
+  kinds,
+  model,
+  readBookmarks,
+  readPreference,
+  repository,
+  timestamp,
+  type Article,
+  type Kind,
+} from './data'
+import { ConnectionList, Credit, Details } from './Details'
+import { Graph } from './Graph'
+import { type Language, translations } from './i18n'
+import { useArticle } from './useArticle'
+import { Search } from './Search'
+import { Button } from './ui/button'
+
+type Modal = 'saved' | 'history' | 'help'
+const narrowScreen = matchMedia('(max-width: 800px)')
+
+export function App() {
+  const [lang, setLang] = useState<Language>(() => (readPreference('lang') === 'en' ? 'en' : 'tr'))
+  const [dark, setDark] = useState(() => readPreference('theme') === 'dark')
+  const [modal, setModal] = useState<Modal>()
+  const [saved, setSaved] = useState(readBookmarks)
+  const [warning, setWarning] = useState(false)
+  const { state, loading, error, navigate, retry, history, clear } = useArticle()
+  const t = translations[lang]
+  const [list, setList] = useState(false)
+  const [mobile, setMobile] = useState(narrowScreen.matches)
+  const [expanded, setExpanded] = useState(narrowScreen.matches)
+  useEffect(() => {
+    function resize() {
+      setMobile(narrowScreen.matches)
+      setExpanded(narrowScreen.matches)
+    }
+    narrowScreen.addEventListener('change', resize)
+    return () => narrowScreen.removeEventListener('change', resize)
+  }, [])
+  const [enabled, setEnabled] = useState<Kind[]>([...kinds])
+  const [peers, setPeers] = useState(true)
+  const [focus, setFocus] = useState<number | null>(null)
+  const data = state?.data
+  const net = useMemo(() => data && model(data), [data])
+  const nodes = useMemo(
+    () => net?.neighbors.filter((n) => enabled.includes(n.kind)) ?? [],
+    [net, enabled],
+  )
+  const ids = new Set([data?.center.id, ...nodes.map((node) => node.id)])
+  const edges =
+    data?.edges.filter(
+      ([a, b]) =>
+        ids.has(a) && ids.has(b) && (peers || a === data.center.id || b === data.center.id),
+    ) ?? []
+  const pages = modal === 'history' ? history : saved
+  const bookmarks = new Set(saved.map((p) => p.id))
+  function open(name: string) {
+    setModal(undefined)
+    setFocus(null)
+    if (mobile) setExpanded(true)
+    navigate(name)
+  }
+  function persist(key: string, value: string) {
+    try {
+      localStorage.setItem('va1.' + key, value)
+    } catch {
+      setWarning(true)
+    }
+  }
+  function toggle(page: Article) {
+    const next = bookmarks.has(page.id) ? saved.filter((p) => p.id !== page.id) : [page, ...saved]
+    setSaved(next)
+    persist('saved', JSON.stringify(next))
+  }
+  function filter(kind: Kind) {
+    setFocus(null)
+    setEnabled(enabled.includes(kind) ? enabled.filter((k) => k !== kind) : [...enabled, kind])
+  }
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.documentElement.classList.toggle('dark', dark)
+    document.title = (data ? data.center.title + ' · ' : '') + 'VikiAtlas'
+  }, [lang, dark, data])
+
+  const details = data && (
+    <Details
+      key={data.center.id}
+      {...{
+        t,
+        data,
+        nodes,
+        open,
+        saved: bookmarks.has(data.center.id),
+        toggle: () => toggle(data.center),
+        close: () => {
+          setFocus(null)
+          setExpanded(true)
+        },
+        focus,
+        highlight: setFocus,
+      }}
+    />
+  )
+  return (
+    <div className="app">
+      <header>
+        <button className="brand" onClick={() => open(HOME)} aria-label={'VikiAtlas · ' + t.home}>
+          <img src="/mark.svg" alt="" />
+          VikiAtlas
+        </button>
+        <nav>
+          <button
+            className="current"
+            aria-current="page"
+            onClick={() => {
+              setList(false)
+              setExpanded(mobile)
+              setEnabled([...kinds])
+              setPeers(true)
+            }}
+          >
+            <Compass />
+            {t.explore}
+          </button>
+          <button aria-label={t.saved} onClick={() => setModal('saved')}>
+            <Bookmark />
+            <span>{t.saved}</span>
+          </button>
+          <button aria-label={t.history} onClick={() => setModal('history')}>
+            <History />
+            <span>{t.history}</span>
+          </button>
+        </nav>
+        <div className="utilities">
+          <Popover.Root>
+            <Popover.Trigger asChild>
+              <Button
+                className="language"
+                aria-label={t.language + ' · ' + (lang === 'tr' ? 'Türkçe' : 'English')}
+              >
+                <Globe2 size={17} />
+                <span>{lang === 'tr' ? 'Türkçe' : 'English'}</span>
+                <ChevronDown size={14} />
+              </Button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content className="menu floating" sideOffset={10} align="end">
+                {(['tr', 'en'] as const).map((code) => (
+                  <Popover.Close key={code} asChild>
+                    <Button
+                      onClick={() => {
+                        setLang(code)
+                        persist('lang', code)
+                      }}
+                    >
+                      {code === 'tr' ? 'Türkçe' : 'English'}
+                      {code === lang && <Check size={15} />}
+                    </Button>
+                  </Popover.Close>
+                ))}
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+          <i />
+          <Button
+            size="icon"
+            title={dark ? t.light : t.dark}
+            aria-label={dark ? t.light : t.dark}
+            onClick={() => {
+              setDark(!dark)
+              persist('theme', !dark ? 'dark' : 'light')
+            }}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </Button>
+          <Button size="icon" title={t.help} aria-label={t.help} onClick={() => setModal('help')}>
+            <CircleHelp />
+          </Button>
+        </div>
+      </header>
+      <main className={expanded ? 'expanded' : ''}>
+        <section className="stage" aria-label={t.explore}>
+          <div className="toolbar">
+            <Search t={t} lang={lang} open={open} />
+            <Popover.Root>
+              <Popover.Trigger asChild>
+                <Button
+                  className="filter floating"
+                  aria-label={t.filter}
+                  aria-pressed={enabled.length < 3 || !peers}
+                >
+                  <SlidersHorizontal size={17} />
+                  <span>{t.filter}</span>
+                </Button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content
+                  sideOffset={9}
+                  collisionPadding={14}
+                  className="menu filters floating"
+                >
+                  <strong>{t.filters}</strong>
+                  {kinds.map((k) => (
+                    <label key={k}>
+                      <input
+                        type="checkbox"
+                        checked={enabled.includes(k)}
+                        onChange={() => filter(k)}
+                      />
+                      {t[k]}
+                    </label>
+                  ))}
+                  <label>
+                    <input type="checkbox" checked={peers} onChange={() => setPeers(!peers)} />
+                    {t.peers}
+                  </label>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setEnabled([...kinds])
+                      setPeers(true)
+                    }}
+                  >
+                    {t.reset}
+                  </Button>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+            <div className="switch floating" role="group" aria-label={t.view}>
+              <Button
+                size="sm"
+                aria-pressed={!list}
+                aria-label={t.graph}
+                onClick={() => setList(false)}
+              >
+                <Waypoints size={17} />
+                <span>{t.graph}</span>
+              </Button>
+              <Button
+                size="sm"
+                aria-pressed={list}
+                aria-label={t.list}
+                onClick={() => setList(true)}
+              >
+                <List size={17} />
+                <span>{t.list}</span>
+              </Button>
+            </div>
+            {expanded && (
+              <Button
+                className="floating panel-open"
+                size="icon"
+                aria-label={t.details}
+                title={t.details}
+                onClick={() => setExpanded(false)}
+              >
+                <PanelRightOpen size={18} />
+              </Button>
+            )}
+          </div>
+          {data && net && (
+            <>
+              {list ? (
+                <ConnectionList {...{ t, data, open, nodes, graph: net.graph, peers }} />
+              ) : (
+                <Graph
+                  key={data.center.id}
+                  {...{
+                    t,
+                    nodes,
+                    edges,
+                    center: data.center,
+                    onOpen: open,
+                    expanded,
+                    onExpand: () => setExpanded(!expanded),
+                    focus,
+                    onFocus: setFocus,
+                  }}
+                />
+              )}
+              <div className="legend floating" aria-label={t.filters} role="group">
+                {kinds.map((k) => (
+                  <button
+                    className={k}
+                    key={k}
+                    onClick={() => filter(k)}
+                    aria-pressed={enabled.includes(k)}
+                  >
+                    <i />
+                    {t[k]}
+                  </button>
+                ))}
+              </div>
+              {!list && !nodes.length && <div className="no-links floating">{t.none}</div>}
+            </>
+          )}
+          {loading && (
+            <div className="notice floating" role="status">
+              <LoaderCircle size={16} className="animate-spin" />
+              {t.loading}
+            </div>
+          )}
+          {(error || warning) && (
+            <div className="notice floating" role="alert">
+              {warning ? t.storageError : error && t[error]}
+              {error && (
+                <Button size="sm" onClick={retry}>
+                  {t.retry}
+                </Button>
+              )}
+              {error && (
+                <Button size="sm" onClick={() => open(data?.center.title ?? HOME)}>
+                  {data?.center.title ?? t.home}
+                </Button>
+              )}
+              {warning && (
+                <Button size="icon" aria-label={t.close} onClick={() => setWarning(false)}>
+                  <X size={16} />
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+        {data && mobile && (
+          <Dialog.Root
+            open={!expanded}
+            onOpenChange={(v) => {
+              setExpanded(!v)
+              setFocus(null)
+            }}
+          >
+            <Dialog.Trigger asChild>
+              <button className="mobile-title floating">
+                {data.center.title}
+                <PanelRightOpen size={16} />
+              </button>
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay className="overlay" />
+              <Dialog.Content className="sheet" aria-describedby={undefined}>
+                <Dialog.Title className="sr-only">{t.details}</Dialog.Title>
+                {details}
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+        )}
+        {!mobile && !expanded && details}
+      </main>
+      <footer>
+        {data && (
+          <>
+            <button
+              className={'status' + (data.partial ? ' partial' : '')}
+              data-partial={t.partial}
+              onClick={() => setModal('help')}
+              title={state.snapshot ? t.stale : t.status}
+            >
+              <i className={state.snapshot ? 'archived' : ''} />
+              <strong>{state.snapshot ? t.captured : t.data}</strong>
+              <span>
+                {data.partial ? t.partial : t.fetched} · {timestamp(data.fetched_at, lang)}
+              </span>
+            </button>
+            <Button
+              size="icon"
+              className="refresh"
+              title={t.refresh}
+              aria-label={t.refresh}
+              onClick={retry}
+              disabled={loading}
+            >
+              <RefreshCw size={13} />
+            </Button>
+            <button className="totals" onClick={() => setModal('help')} title={t.method}>
+              <span>{t.sample} · </span>
+              {ids.size} {t.articles} <b>·</b> {edges.length} {t.links}
+            </button>
+          </>
+        )}
+        <a href={repository} target="_blank" rel="noreferrer">
+          <CodeXml size={16} />
+          {t.source}
+        </a>
+      </footer>
+      <Dialog.Root
+        open={!!modal}
+        onOpenChange={(v) => {
+          if (!v) setModal(undefined)
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="overlay" />
+          <Dialog.Content className="dialog floating" aria-describedby={undefined}>
+            <div className="flex items-center justify-between">
+              <Dialog.Title>{modal && t[modal]}</Dialog.Title>
+              <Dialog.Close asChild>
+                <Button size="icon" aria-label={t.close}>
+                  <X size={19} />
+                </Button>
+              </Dialog.Close>
+            </div>
+            {modal === 'help' ? (
+              <>
+                <h3>{t.how}</h3>
+                <p>{t.intro}</p>
+                <p>{t.meaning}</p>
+                <p>{t.method}</p>
+                <h3>{t.privacy}</h3>
+                <p>
+                  {t.policy} {t.browser}
+                </p>
+                {data?.partial && <p>{t.partial}</p>}
+                {data && (
+                  <p>
+                    {state.snapshot ? t.stale : t.data} · {timestamp(data.fetched_at, lang)}
+                    <br />
+                    {t.excerpt} ·{' '}
+                    <a
+                      href={'https://tr.wikipedia.org/w/index.php?oldid=' + data.revision}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {t.authors} ({t.revision} {data.revision})
+                    </a>{' '}
+                    ·{' '}
+                    <a
+                      href="https://creativecommons.org/licenses/by-sa/4.0/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      CC BY-SA 4.0
+                    </a>
+                  </p>
+                )}
+                <p>
+                  <Credit t={t} />
+                </p>
+                <a href={repository} target="_blank" rel="noreferrer">
+                  {t.source} · AGPL-3.0
+                </a>
+              </>
+            ) : (
+              <>
+                {!pages.length && <p>{modal === 'history' ? t.emptyHistory : t.emptySaved}</p>}
+                {pages.map((page) => (
+                  <div key={page.id} className="saved-page">
+                    <button onClick={() => open(page.title)}>{page.title}</button>
+                    {modal === 'saved' && (
+                      <Button
+                        size="icon"
+                        aria-label={t.remove + ' ' + page.title}
+                        onClick={() => toggle(page)}
+                      >
+                        <X size={16} />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                {modal === 'history' && !!history.length && (
+                  <Button onClick={clear}>{t.clear}</Button>
+                )}
+              </>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </div>
+  )
+}
