@@ -229,6 +229,30 @@ test('structural map, keyboard zoom, title suggestions, layers and text access',
   await world.locator('summary').click()
   await page.getByLabel('Yalnız seçimi göster').check()
   await expect(page.locator('.world-foot')).toContainText('Örneklem · 0')
+  let probes = 0
+  await page.route('**/api/article/survey?*', (route) => {
+    probes++
+    expect(new URL(route.request().url()).searchParams.getAll('ids')).toEqual(['2', '1'])
+    return route.fulfill({
+      json: {
+        project: 'trwiki',
+        partial: false,
+        fetched_at: new Date().toISOString(),
+        pages: [
+          { ...center, title: 'Başka', tags: ['Düzenle'] },
+          { ...dest, revision: 58, tags: ['Kaynak belirt'] },
+        ],
+      },
+    })
+  })
+  await page.locator('.survey>button').press('Enter')
+  await expect(page.locator('.survey')).toContainText('1/2')
+  await expect(page.locator('.survey')).toContainText('2026-12-01')
+  await expect(page.locator('.survey')).toContainText('Sürüm değişti')
+  await expect(page.locator('.survey')).not.toContainText('Düzenle')
+  await page.locator('.survey-tools button').last().click()
+  await expect(page.locator('.survey a').first()).toHaveAttribute('href', /health.*id=2/)
+  expect(probes).toBe(1)
   await page.getByRole('button', { name: 'Liste', exact: true }).click()
   await expect(page.locator('.net-rows')).toContainText('İstanbul')
   await page.goBack()

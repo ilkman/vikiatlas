@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Dialog, Popover } from 'radix-ui'
+import { Dialog } from 'radix-ui'
+import { Menu } from './ui/Menu'
+import { Health } from './Health'
 import {
   Bookmark,
+  BookOpen,
   Check,
   ChevronDown,
   CircleHelp,
@@ -42,7 +45,7 @@ import { Button } from './ui/button'
 import { Workspace } from './Discovery'
 import { RadarDesk } from './Radar'
 import { initial } from './radarModel'
-import { atlasLink, discoveryLink, feed, useRoute } from './routes'
+import { healthLink, atlasLink, discoveryLink, feed, useRoute } from './routes'
 import { useExpired } from './useDiscovery'
 
 type Modal = 'saved' | 'history' | 'help'
@@ -177,6 +180,13 @@ export function App() {
               ['home', House, '#/'],
               ['discover', NotebookPen, discoveryLink()],
               ['explore', Compass, atlasLink(state?.data.center.title)],
+              [
+                'health',
+                BookOpen,
+                route.module === 'health'
+                  ? location.hash
+                  : healthLink(data?.center.title, data?.center.id),
+              ],
               ['network', Waypoints, '#/network'],
               ['radar', Radar, '#/radar'],
             ] as const
@@ -209,9 +219,12 @@ export function App() {
           >
             <History />
           </Button>
-          <Popover.Root>
-            <Popover.Trigger asChild>
+          <Menu
+            id="language"
+            label={t.language}
+            trigger={
               <Button
+                popoverTarget="language"
                 className="language"
                 aria-label={t.language + ' · ' + (lang === 'tr' ? 'Türkçe' : 'English')}
               >
@@ -219,25 +232,24 @@ export function App() {
                 <span>{lang === 'tr' ? 'Türkçe' : 'English'}</span>
                 <ChevronDown size={14} />
               </Button>
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content className="menu floating" sideOffset={10} align="end">
-                {(['tr', 'en'] as const).map((code) => (
-                  <Popover.Close key={code} asChild>
-                    <Button
-                      onClick={() => {
-                        setLang(code)
-                        persist('lang', code)
-                      }}
-                    >
-                      {code === 'tr' ? 'Türkçe' : 'English'}
-                      {code === lang && <Check size={15} />}
-                    </Button>
-                  </Popover.Close>
-                ))}
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
+            }
+          >
+            {(['tr', 'en'] as const).map((code) => (
+              <Button
+                key={code}
+                popoverTarget="language"
+                popoverTargetAction="hide"
+                aria-pressed={lang === code}
+                onClick={() => {
+                  setLang(code)
+                  persist('lang', code)
+                }}
+              >
+                {code === 'tr' ? 'Türkçe' : 'English'}
+                {code === lang && <Check size={15} />}
+              </Button>
+            ))}
+          </Menu>
           <i />
           <Button
             size="icon"
@@ -255,7 +267,15 @@ export function App() {
           </Button>
         </div>
       </header>
-      {route.module === 'network' ? (
+      {route.module === 'health' ? (
+        <Health
+          t={t}
+          lang={lang}
+          key={JSON.stringify(route)}
+          title={route.title}
+          expected={route.expected}
+        />
+      ) : route.module === 'network' ? (
         <Suspense
           fallback={
             <main tabIndex={-1}>
@@ -290,9 +310,12 @@ export function App() {
             {(!data || mobile || expanded) && <h1 className="sr-only">{t.explore}</h1>}
             <div className="toolbar">
               <Search t={t} lang={lang} open={open} />
-              <Popover.Root>
-                <Popover.Trigger asChild>
+              <Menu
+                id="filters"
+                label={t.filters}
+                trigger={
                   <Button
+                    popoverTarget="filters"
                     className="filter floating"
                     aria-label={t.filter}
                     aria-pressed={enabled.length < 3 || !peers || (leadOnly && !!data?.lead_ids)}
@@ -300,51 +323,44 @@ export function App() {
                     <SlidersHorizontal size={17} />
                     <span>{t.filter}</span>
                   </Button>
-                </Popover.Trigger>
-                <Popover.Portal>
-                  <Popover.Content
-                    sideOffset={9}
-                    collisionPadding={14}
-                    className="menu filters floating"
-                  >
-                    <strong>{t.filters}</strong>
-                    {kinds.map((k) => (
-                      <label key={k}>
-                        <input
-                          type="checkbox"
-                          checked={enabled.includes(k)}
-                          onChange={() => filter(k)}
-                        />
-                        {t[k]}
-                      </label>
-                    ))}
-                    <label>
-                      <input type="checkbox" checked={peers} onChange={() => setPeers(!peers)} />
-                      {t.peers}
-                    </label>
-                    {data?.lead_ids && (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={leadOnly}
-                          onChange={() => setLeadOnly(!leadOnly)}
-                        />
-                        {t.leadOnly}
-                      </label>
-                    )}
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setEnabled([...kinds])
-                        setPeers(true)
-                        setLeadOnly(false)
-                      }}
-                    >
-                      {t.reset}
-                    </Button>
-                  </Popover.Content>
-                </Popover.Portal>
-              </Popover.Root>
+                }
+              >
+                <strong>{t.filters}</strong>
+                {kinds.map((k) => (
+                  <label key={k}>
+                    <input
+                      type="checkbox"
+                      checked={enabled.includes(k)}
+                      onChange={() => filter(k)}
+                    />
+                    {t[k]}
+                  </label>
+                ))}
+                <label>
+                  <input type="checkbox" checked={peers} onChange={() => setPeers(!peers)} />
+                  {t.peers}
+                </label>
+                {data?.lead_ids && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={leadOnly}
+                      onChange={() => setLeadOnly(!leadOnly)}
+                    />
+                    {t.leadOnly}
+                  </label>
+                )}
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEnabled([...kinds])
+                    setPeers(true)
+                    setLeadOnly(false)
+                  }}
+                >
+                  {t.reset}
+                </Button>
+              </Menu>
               <div className="switch floating" role="group" aria-label={t.view}>
                 <Button
                   size="sm"

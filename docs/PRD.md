@@ -69,6 +69,15 @@ See [VikiRadar](RADAR.md) for selection rules. The production event latency targ
 - N3. Verify current evidence separately. Never prioritize edits by degree, group or a missing target. Preserve attribution, keyboard navigation and both languages and themes.
 - N4. Rebuild and compare partitions, reconcile exclusions, audit representative directed links and item joins, and measure storage and bounded queries. Keep ingestion local and opt-in. Production synchronization remains gated.
 
+## Phase 5 local acceptance
+
+- H1. Open a Turkish article by title or from an existing module. When navigation includes a page ID, stop on a mismatch. Show dated, attributed revision evidence, tag locations, lead and section counts, visible categories, link and file samples. Keep availability and editorial judgment explicit.
+- H2. Inspect source-order references, grouped reuse, identical bodies, bibliographic fields and explicit repair markers. Compare candidate sources in one linked article. Never fetch submitted links or infer support from a citation.
+- H3. Verify both sides of a Wikidata join before comparing two editions. Preserve distinct project IDs, evidence times and sample limits. Keep publication on Wikipedia.
+- H4. Keep map navigation offline. Only an explicit check adds current page-level template observations. Report coverage, moves and revision drift through a text alternative. Preserve the existing budgets, CI layout gate and review requirements.
+
+See the [implemented scope](HEALTH.md). The actionability threshold below remains a public pilot gate. Local prompts invite verification and carry no ranking or prediction.
+
 ## Example atlas journey
 
 Search for Ankara, choose the main article, toggle **Giden**, inspect an outgoing title and open the same result in **Liste**. Follow the article, inspect its short extract, open the source in a new tab and use Back to resume the previous graph. A copied link identifies the center. Reopening it may produce different neighbors after edits. A reproducible historical worklist will require a snapshot identifier.

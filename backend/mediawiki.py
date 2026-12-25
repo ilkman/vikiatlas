@@ -1,4 +1,4 @@
-"""A process-wide budget for reads from one public MediaWiki origin."""
+"""One process-wide budget for reads from fixed Wikimedia origins."""
 
 import asyncio
 import json
@@ -15,6 +15,11 @@ import httpx
 
 API = "https://tr.wikipedia.org/w/api.php"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
+EDITIONS = {
+    "trwiki": API,
+    "enwiki": "https://en.wikipedia.org/w/api.php",
+    "dewiki": "https://de.wikipedia.org/w/api.php",
+}
 USER_AGENT = "VikiAtlas/0.2 (https://github.com/ilkman/vikiatlas) httpx"
 type Payload = dict[str, Any]
 operation = ContextVar("operation", default="graph")
@@ -57,8 +62,8 @@ class Window:
             for op in ("search", "graph", "discover")
             if op != name
         )
-        # Radar spends shared capacity only. Bound previews even on an idle process.
-        capped = name == "radar" and used.count(name) >= max(1, self.maximum // 4)
+        # Radar and article research both spend shared capacity, each with a separate cap.
+        capped = name in ("radar", "article") and used.count(name) >= max(1, self.maximum // 4)
         if capped or len(self.calls) >= max(1, self.maximum - reserve):
             first = next(t for t, op in self.calls if not capped or op == name)
             raise Problem(429, "busy", max(1, math.ceil(60 - (time.monotonic() - first))))
@@ -91,7 +96,7 @@ class MediaWiki:
             return self.cache[key][1]
         if key in self.pending:
             return await asyncio.shield(self.pending[key])
-        limit = 3 if key[0] == "radar" else 5
+        limit = 3 if key[0] in ("radar", "article") else 5
         if len(self.pending) >= 8 or sum(k[0] == key[0] for k in self.pending) >= limit:
             raise Problem(429, "busy", 5)
         task = asyncio.create_task(self._load(key, ttl, load))
@@ -115,12 +120,15 @@ class MediaWiki:
         finally:
             self.pending.pop(key, None)
 
-    async def read(self, action: str = "query", **params: str | int) -> Payload:
+    async def read(
+        self, action: str = "query", *, project: str = "trwiki", **params: str | int
+    ) -> Payload:
+        url = WIKIDATA if action in ("wbgetentities", "wbgetclaims") else EDITIONS[project]
         query = {"action": action, "format": "json", "formatversion": 2, "maxlag": 5, **params}
         for attempt in range(3):
             # Serialize attempts, not entire graphs or backoff sleeps.
             async with self.gate:
-                data, delay = await self._attempt(query, action, attempt)
+                data, delay = await self._attempt(query, action, attempt, url)
             if data is not None:
                 return data
             if delay > 5 or attempt == 2:
@@ -129,7 +137,7 @@ class MediaWiki:
         raise AssertionError("unreachable")
 
     async def _attempt(
-        self, query: Payload, action: str, attempt: int
+        self, query: Payload, action: str, attempt: int, url: str
     ) -> tuple[Payload | None, int]:
         remaining = self.cooldown - time.monotonic()
         if remaining > 0:
@@ -138,18 +146,27 @@ class MediaWiki:
         retry = 0
         try:
             self.client.cookies.clear()
+            headers = {"User-Agent": USER_AGENT}
+            if operation.get() == "article":
+                headers["Accept-Encoding"] = "identity"
             async with self.client.stream(
                 "GET",
-                WIKIDATA if action == "wbgetentities" else API,
+                url,
                 params=query,
-                headers={"User-Agent": USER_AGENT},
+                headers=headers,
+                follow_redirects=False,
             ) as response:
                 retry = retry_seconds(response.headers.get("retry-after"))
                 if response.status_code == 200:
                     body = bytearray()
+                    if (
+                        operation.get() == "article"
+                        and response.headers.get("content-encoding", "identity") != "identity"
+                    ):
+                        raise Problem(502, "upstream")
                     async for chunk in response.aiter_bytes(65536):
                         body.extend(chunk)
-                        if (operation.get() == "radar" or action == "wbgetentities") and len(
+                        if (operation.get() in ("radar", "article") or url == WIKIDATA) and len(
                             body
                         ) > 1024 * 1024:
                             raise Problem(502, "upstream")
@@ -163,6 +180,7 @@ class MediaWiki:
                 if not code and (
                     action in data
                     or (action == "wbgetentities" and "entities" in data)
+                    or (action == "wbgetclaims" and "claims" in data)
                     or (query.get("generator") and data.get("batchcomplete") is True)
                 ):
                     return data, 0

@@ -16,11 +16,15 @@ Find a Turkish Wikipedia article to improve, inspect the evidence behind the sug
 4. In **VikiRadar**, filter article changes, new articles or log entries. Select **Inspect** to check revision evidence. **Diff** opens the full comparison on Wikipedia. Show incoming records when you are ready.
 5. In **[Network](docs/NETWORK.md)**, explore a dated Turkish Wikipedia snapshot offline. Zoom into a community on the [optional map](docs/VISUALIZATION.md), search for an article or trace a directed path. Labels are examples. A community can span many topics. With category evidence enabled, select one to compare overlapping category shares and open their Wikidata records. Template links can influence the groups. Check current evidence in Discovery or VikiRadar.
 
+6. Open **[Article health](http://127.0.0.1:8000/#/health?title=Ferrari)** from a result or search for a title. Follow the template to its section, check named references and compare cited titles and dates. **Compare** requests one English or German counterpart through Wikidata. On an article map, **Check maintenance templates** separately requests current evidence for up to 25 pages.
+
 ![Article atlas showing sampled links and article details for İstanbul](docs/screenshots/atlas.png)
 
 [More screenshots and verification examples](docs/DISCOVERY.md) · Local application on 24 December 2026. Panorama © Juraj Patekar, CC BY 2.0. İstanbul excerpt © Turkish Wikipedia contributors, CC BY-SA 4.0. [Sources and modifications](frontend/public/THIRD_PARTY.md).
 
 ## Interpreting results
+
+- [Article evidence](docs/HEALTH.md) describes a bounded observation. A matching identifier, an archive field or a difference between editions cannot establish reliability, availability or missing facts. Check the original source and the current article. There is no quality score.
 
 - [VikiRadar](http://127.0.0.1:8000/#/radar) checks selected namespaces about every 20 seconds while open. It examines up to 200 records from the last 15 minutes. Counts describe the sample only. Interruptions can leave gaps. An entry does not imply that review is pending. [Scope and limitations](docs/RADAR.md).
 

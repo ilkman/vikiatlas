@@ -26,9 +26,11 @@ import {
 import { drawWorld, selectVisible, minimap, pick, tone, type Hit, type Layer } from './drawWorld'
 import type { Copy, Language } from './i18n'
 import { worldCopy } from './worldCopy'
+import { SurveyLayer, useSurvey } from './Survey'
 
 const empty: Tile = { points: [], regions: [] }
 type Props = {
+  date: string
   t: Copy
   lang: Language
   layout: Layout
@@ -41,6 +43,7 @@ type Props = {
   preview?: number
 }
 export function World({
+  date,
   t,
   lang,
   layout,
@@ -53,6 +56,9 @@ export function World({
   preview,
 }: Props) {
   const c = worldCopy[lang]
+  const pages = center && !path ? [center, ...neighbors.slice(0, 24)] : []
+  const survey = useSurvey(pages)
+  const marked = survey.hits.map((p) => p.id).join(',')
   const root = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
     mini = useRef<HTMLCanvasElement>(null)
@@ -230,6 +236,7 @@ export function World({
   }, [layout, key, attempt])
   const tile = result?.tile ?? empty
   const model = {
+    marked: new Set(survey.hits.map((p) => p.id)),
     camera,
     layout,
     tile,
@@ -269,6 +276,7 @@ export function World({
     lang,
     size,
     toolsOpen,
+    marked,
     memory,
   ])
   const controls = [
@@ -518,6 +526,7 @@ export function World({
           {c.nearby}
         </Button>
       </div>
+      {pages.length > 0 && <SurveyLayer {...{ pages, date, t, lang }} model={survey} />}
       {listing && (
         <Visible
           {...{ t, lang, open }}

@@ -101,6 +101,42 @@ async def graph(request: Request, title: Term):
     )
 
 
+@app.get("/api/article", response_model=atlas.ArticleReport, response_model_exclude_defaults=True)
+async def article(request: Request, title: Term):
+    wiki = request.app.state.wiki
+    term = atlas.normalize(title)
+    return await wiki.cached(
+        ("article", "report", term),
+        60,
+        lambda: atlas.checked(atlas.ArticleReport, atlas.report(wiki, term)),
+    )
+
+
+@app.get(
+    "/api/article/compare", response_model=atlas.Comparison, response_model_exclude_defaults=True
+)
+async def compare(request: Request, item: atlas.ItemId, edition: atlas.Edition):
+    wiki = request.app.state.wiki
+    return await wiki.cached(
+        ("article", "compare", item, edition),
+        60,
+        lambda: atlas.checked(atlas.Comparison, atlas.compare(wiki, item, edition)),
+    )
+
+
+@app.get("/api/article/survey", response_model=atlas.Survey)
+async def survey(request: Request, ids: Annotated[list[int], Query(min_length=1, max_length=25)]):
+    wiki = request.app.state.wiki
+    keys = tuple(sorted(set(ids)))
+    if keys[0] <= 0 or keys[-1] > atlas.NETWORK_MAX_ID or len(keys) != len(ids):
+        raise Problem(422, "invalid")
+    return await wiki.cached(
+        ("article", "survey", keys),
+        60,
+        lambda: atlas.checked(atlas.Survey, atlas.survey(wiki, keys)),
+    )
+
+
 @app.get("/api/discover", response_model=atlas.Discovery)
 async def discover(
     request: Request,

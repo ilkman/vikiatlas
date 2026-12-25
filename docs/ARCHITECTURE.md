@@ -1,6 +1,6 @@
 # Architecture and decisions
 
-The local pilot uses one web process with ephemeral provider state and an optional [read-only snapshot](NETWORK.md). See the [development guide](DEVELOPMENT.md) and [privacy notice](../PRIVACY.md). Continuous workers, identity and multi-wiki support are proposals.
+The local pilot uses one web process with ephemeral provider state and an optional [read-only snapshot](NETWORK.md). See the [development guide](DEVELOPMENT.md) and [privacy notice](../PRIVACY.md). Continuous workers, accounts and general multi-wiki support are proposals.
 
 ## Request path
 
@@ -16,9 +16,10 @@ FastAPI, single Uvicorn process
   /api/radar            shared, rolling RecentChanges window
   /api/radar/revision   observed change ID -> uncached public revision check
   /api/health           local process only
+  /api/article          report, /compare and /survey on explicit selection
   /api/network          bounded local SQLite reads only, optional
        | fixed HTTPS destination, identified HTTPX client
-Turkish Wikipedia Action API
+Turkish Wikipedia Action API, plus Wikidata and English or German Wikipedia for comparison
 ~~~
 
 In development Vite serves the frontend and proxies the API. In the built version FastAPI mounts the static directory after the API routes. Restart after the first build. Root manifests allow buildpack detection. The desktop and mobile layouts use the same domain model.
@@ -47,7 +48,7 @@ The built-in machine-readable schema is at [local OpenAPI](http://127.0.0.1:8000
 | `/api/discover` | `kind`, optional `scope`, `q` and `offset` | `project`, normalized selection, `source`, `items`, `next_offset`, UTC `fetched_at`, `partial` |
 | `/api/graph` | `title` | `center`, `nodes` including center, directed `edges` as [source ID, target ID], center `revision`, shortened plain-text `extract`, `fetched_at`, `project`, `partial`, `lead_ids`, `redirected_from`, `excluded_redirects` |
 
-Normalize underscores, NFC, whitespace and Turkish initial lowercase i and ı. Reject empty, control-bearing, delimiter-bearing and oversized inputs before contacting the provider. Cap title length at 255 UTF-8 bytes. All responses are scoped to trwiki. IDs are local to the wiki. Timestamps record successful acquisition, not content creation or cache access. Reject inconsistent title-to-ID mappings across verification pages before caching.
+Normalize underscores, NFC, whitespace and Turkish initial lowercase i and ı. Reject empty, control-bearing, delimiter-bearing and oversized inputs before contacting the provider. Cap title length at 255 UTF-8 bytes. Root responses are scoped to trwiki. Nested comparison reports name their own wiki. IDs are local to the wiki. Timestamps distinguish acquisition from content creation and cache access. Reject inconsistent title-to-ID mappings across verification pages before caching.
 
 Failures use a small `error` code. A 404 denotes a missing or out-of-scope article, 422 invalid input, 429 local budget pressure, 502 bad upstream response, 503 upstream pressure or transient failure and 504 an exhausted request deadline. A busy response carries a retry interval when available. Frontend errors are translated. Raw response bodies, stack traces and user inputs are excluded from error messages.
 
@@ -128,6 +129,20 @@ A16 keeps both structural partitions and changes the offline ranking and samplin
 GET `/api/network/tiles` requires `version`, `digest` and integer `z`, `x`, `y`. Levels run from 0 to 6. Coordinates start at zero and must be smaller than 2 to the power z. Read up to two adjacent tiles per axis, clipped at the border. Return at most 3,600 overview points or 4,800 detail points with page IDs, titles, positions, structural IDs, counts and example destination IDs. Join responses to the matching overview for provenance. A14 concurrency, deadlines and cache policy apply. Mismatched generations return 409.
 
 The browser requests one viewport window at a time, cancels obsolete reads and paints bounded Canvas layers. Keep Graphology and SVG for small navigable graphs and HTML lists for text access. See [design, tradeoffs and measurements](VISUALIZATION.md).
+
+## A17 · Bounded article evidence
+
+The [article workspace](HEALTH.md) uses three same-origin GET routes. The local process probe stays separate. [Domain contracts](../backend/atlas.py) own joins and public-field selection. [Parser helpers](../backend/references.py) have no transport. The [browser contract](../frontend/src/healthData.ts) checks reports, pairs and map joins. [Request state](../frontend/src/useEvidence.ts) separates keys and cancels obsolete reads.
+
+| Route | Selection and reads before retries | Evidence |
+| --- | --- | --- |
+| `/api/article` | One title, one query for the current public revision, main slot and indexes | Resolve identity, check revision ID, SHA-1 visibility, wikitext type and size. Return derived fields only. Independently clip links, images and non-hidden categories at 24, exposing cursors as clipped field names. |
+| `/api/article/compare` | One QID and enwiki or dewiki. Up to three requests for sitelinks, the selected page and P18. | Check item and selected edition. The browser also matches the originating title and QID. The sitelink revision does not identify the later P18 sample. Unavailable properties remain nullable. |
+| `/api/article/survey` | Repeated ids, 1–25 distinct values in 1…20 million, one batch | Request visible revision metadata and a fixed template list. Exclude assessments from the overlay. Show current observation time and partial coverage independently of the snapshot. |
+
+These operations share a single article allowance of 45 admissions, 22 upstream attempts per minute and three pending loaders within A9. No change to global limits, reserved slots, serialization, coalescing, retries or the 22-second deadline. Use fixed HTTPS destinations and reject HTTP redirects. Request identity encoding and cap article-operation responses at 1 MiB. Cache validated public observations for 60 seconds. The browser hides them after about two minutes. Suppression after retrieval remains possible. See [removal handling](../PRIVACY.md).
+
+Reject sources above 512,000 bytes, more than 60,000 scanned delimiters or depth above 80 in the conservative preflight. Parsing runs off the event loop. The complexity guard cannot enforce a hard CPU limit. The pinned MIT parser has no runtime dependencies. Native browser popovers for the two menus keep the combined assets within budget. Recheck browser support and screen readers before release. No persistent index, worker, AI model or arbitrary URL relay is needed. See [infrastructure gates](TOOLFORGE.md).
 
 ## Proposed evolution
 

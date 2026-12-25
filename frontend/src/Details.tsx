@@ -23,7 +23,7 @@ import {
   type Neighbor,
   type Article,
 } from './data'
-import { atlasLink, discoveryLink, feed } from './routes'
+import { healthLink, atlasLink, discoveryLink, feed } from './routes'
 import type { Copy } from './i18n'
 import { Button } from './ui/button'
 
@@ -257,6 +257,9 @@ export function Details({
           )}
           <a className="article-link" href={articleUrl(page)} target="_blank" rel="noreferrer">
             {t.open} <ExternalLink size={14} />
+          </a>
+          <a className="article-link" href={healthLink(page.title, page.id)}>
+            {t.health} <ChevronRight size={14} />
           </a>
           <a className="article-link" href={discoveryLink(feed('red', page.title))}>
             {t.red} <ChevronRight size={14} />

@@ -6,6 +6,8 @@
 
 ## Try it locally
 
+Map navigation and tiles require no provider. An optional [maintenance check](HEALTH.md) runs only when requested on the article map. It sends at most 25 page IDs, pairs exact IDs and titles and reports the matched denominator separately from snapshot counts. It does not update the database.
+
 The existing home, discovery, focused atlas and VikiRadar work without the snapshot. Follow the [quick start](../README.en.md#quick-start) first. Use private local storage, outside the web roots, with room for SQLite sorting, a failed build and any previous generation. Plan for **at least 10 GB free** as a working estimate for one December-sized build. Keep the temporary directory on a fast local volume. Use one writer.
 
 1. In a private directory such as the ignored `tmp/bulk`, put files from **one** completed [trwiki run](https://dumps.wikimedia.org/trwiki/20261201/). Download sequentially via HTTPS following [download guidance](https://meta.wikimedia.org/wiki/Data_dumps). Keep the original `trwiki-20261201-TABLE.sql.gz` names. Save [the SHA-1 manifest](https://dumps.wikimedia.org/trwiki/20261201/trwiki-20261201-sha1sums.txt) as `sha1sums.txt`. The official digests check download integrity. Use a trusted source and directory.

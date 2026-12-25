@@ -1,5 +1,6 @@
 """Public response contracts and bounded trwiki discovery."""
 
+import asyncio
 import re
 import unicodedata
 from collections.abc import Awaitable
@@ -9,6 +10,7 @@ from typing import Annotated, Literal, Protocol, Self
 from pydantic import BaseModel, Field, model_validator
 
 from .mediawiki import MediaWiki, Payload, Problem
+from .references import IDENTIFIER, MAX_REFS, MAX_SECTIONS, bounded_markup, inspect_source
 
 PAGE = 8
 LAST_OFFSET = 72
@@ -867,10 +869,6 @@ async def activity(wiki: MediaWiki, end: datetime | None = None) -> Payload:
     )
 
 
-# Omit excerpts containing common account/address signatures, including in edit summaries.
-IDENTIFIER = re.compile(r"~\d{4,}[-–]|(?:\d{1,3}\.){3}\d{1,3}|::|(?:[0-9a-f]{1,4}:){3}", re.I)
-
-
 def excerpt(value: str, limit: int) -> str | None:
     if IDENTIFIER.search(value):
         return None
@@ -954,4 +952,302 @@ async def inspect_revision(wiki: MediaWiki, event: Payload) -> Payload:
         comment=excerpt(latest.get("comment", ""), 500) or None,
         added=added,
         removed=removed,
+    )
+
+
+# One current revision at a time. Never use an offline page as current evidence.
+MAINTENANCE = (*TAGS.values(), "Kaynaksız", "Kategorisiz", "Taslak", "Güncelle", "Ölü bağlantı")
+ASSESSMENTS = ("Seçkin madde", "Kaliteli madde")
+TEMPLATE_FILTER = "|".join(f"Şablon:{name}" for name in MAINTENANCE + ASSESSMENTS)
+type Edition = Literal["enwiki", "dewiki"]
+type ItemId = Annotated[str, Field(pattern=r"^Q[1-9][0-9]{0,18}$")]
+type Label = Annotated[str, Field(min_length=1, max_length=255)]
+type Positive = Annotated[int, Field(gt=0, lt=2**53)]
+
+
+class Section(BaseModel):
+    title: str = Field(max_length=160)
+    level: int = Field(ge=1, le=6)
+    refs: Total
+
+
+class Reference(BaseModel):
+    section: Total
+    template: Label | None = None
+    title: Label | None = None
+    date: Label | None = None
+    doi: Label | None = None
+    isbn: Label | None = None
+    duplicate: Positive | None = None
+    reuse: Positive | None = None
+    call: bool = False
+    archive: bool = False
+    dead: bool = False
+    missing_title: bool = False
+    unchecked: bool = False
+
+
+class Marker(BaseModel):
+    template: Label
+    spelling: Label
+    section: Total
+
+
+class TaggedPage(Article):
+    revision: Positive
+    tags: list[Label] = Field(max_length=len(MAINTENANCE) + len(ASSESSMENTS))
+
+
+class ArticleReport(TaggedPage):
+    project: Literal["trwiki", "enwiki", "dewiki"]
+    item: ItemId | None
+    fetched_at: datetime
+    timestamp: datetime
+    redirected_from: Label | None
+    partial: bool
+    markers: list[Marker] = Field(max_length=40)
+    sections: list[Section] = Field(min_length=1, max_length=MAX_SECTIONS)
+    section_count: Total
+    references: list[Reference] = Field(max_length=MAX_REFS)
+    ref_count: Total
+    links: list[Label] = Field(max_length=24)
+    images: list[Label] = Field(max_length=24)
+    categories: list[Label] = Field(max_length=24)
+    clipped: list[Literal["links", "images", "categories", "templates"]]
+
+
+class Comparison(BaseModel):
+    project: Literal["trwiki"]
+    item: ItemId
+    title: Label
+    revision: Positive
+    fetched_at: datetime
+    edition: Edition
+    sitelink: Label | None
+    commons: Label | None
+    images: list[Label] | None = Field(max_length=5)
+    images_at: datetime | None
+    other: ArticleReport | None
+
+
+class Survey(BaseModel):
+    project: Literal["trwiki"]
+    fetched_at: datetime
+    pages: list[TaggedPage] = Field(max_length=25)
+    partial: bool
+
+
+def template_tags(page: Payload) -> list[str]:
+    names = {t["title"] for t in page.get("templates", []) if t["ns"] == 10}
+    return [t for t in MAINTENANCE + ASSESSMENTS if "Şablon:" + t in names]
+
+
+def eligible(page: Payload) -> bool:
+    return (
+        not hidden(page)
+        and not {"missing", "invalid", "redirect"}.intersection(page)
+        and page["ns"] == 0
+        and "disambiguation" not in page.get("pageprops", {})
+    )
+
+
+async def survey(wiki: MediaWiki, ids: tuple[int, ...]) -> Payload:
+    result = await wiki.read(
+        prop="info|pageprops|templates|revisions",
+        pageids="|".join(map(str, ids)),
+        tltemplates=TEMPLATE_FILTER,
+        tllimit=500,
+        ppprop="disambiguation",
+        rvprop="ids|sha1",
+    )
+    rows = []
+    seen = set()
+    for page in result["query"]["pages"]:
+        if not eligible(page):
+            continue
+        key = number(page, "pageid", 1)
+        if key not in ids or key in seen:
+            raise ValueError
+        seen.add(key)
+        revisions = page.get("revisions", [])
+        if len(revisions) != 1 or hidden(revisions[0]) or not visible_hash(revisions[0]):
+            continue
+        revision = number(page, "lastrevid", 1)
+        if number(revisions[0], "revid", 1) != revision:
+            continue
+        rows.append(
+            dict(
+                **article(page),
+                revision=revision,
+                tags=[name for name in template_tags(page) if name in MAINTENANCE],
+            )
+        )
+    return dict(
+        project="trwiki",
+        pages=rows,
+        fetched_at=datetime.now(UTC),
+        partial=len(rows) != len(ids) or "continue" in result or not result.get("batchcomplete"),
+    )
+
+
+def resolved_title(query: Payload, title: str) -> str:
+    for key in ("normalized", "redirects"):
+        for pair in query.get(key, []):
+            if pair["from"] != title:
+                raise ValueError
+            title = pair["to"]
+    return title
+
+
+async def report(wiki: MediaWiki, title: str, project: str = "trwiki") -> Payload:
+    tr = project == "trwiki"
+    properties = "info|pageprops|categories|images|links|revisions"
+    data = await wiki.read(
+        project=project,
+        titles=title,
+        prop=properties + ("|templates" if tr else ""),
+        ppprop="wikibase_item|disambiguation",
+        clshow="!hidden",
+        clprop="hidden",
+        cllimit=24,
+        imlimit=24,
+        plnamespace=0,
+        pllimit=24,
+        rvslots="main",
+        rvprop="ids|timestamp|size|sha1|content|contentmodel",
+        **({"redirects": 1, "tltemplates": TEMPLATE_FILTER, "tllimit": 50} if tr else {}),
+    )
+    query = data["query"]
+    page = main_page(data)
+    if not eligible(page) or "badrevids" in query:
+        raise Problem(404, "missing")
+    if len(query["pages"]) != 1 or page["title"] != resolved_title(query, title):
+        raise ValueError
+    number(page, "pageid", 1)
+    revision = number(page, "lastrevid", 1)
+    revisions = page.get("revisions", [])
+    if len(revisions) != 1 or hidden(revisions[0]) or not visible_hash(revisions[0]):
+        raise Problem(404, "missing")
+    rev = revisions[0]
+    if number(rev, "revid", 1) != revision:
+        raise ValueError
+    slot = rev["slots"]["main"]
+    if hidden(slot) or slot.get("contentmodel") != "wikitext":
+        raise Problem(404, "missing")
+    source = slot["content"]
+    if len(source.encode()) != number(rev, "size"):
+        raise ValueError
+    if not bounded_markup(source):
+        raise Problem(422, "large")
+    tags = template_tags(page) if tr else []
+    fetched = datetime.now(UTC)
+    try:
+        analysis = await asyncio.to_thread(inspect_source, source, tr, set(tags))
+    except (RecursionError, RuntimeError) as exc:
+        raise Problem(502, "upstream") from exc
+    cursors = data.get("continue", {})
+    if "tlcontinue" in cursors:
+        analysis["partial"] = True
+    clipped = [
+        key
+        for key, prefix in (
+            ("links", "pl"),
+            ("categories", "cl"),
+            ("images", "im"),
+            ("templates", "tl"),
+        )
+        if prefix + "continue" in cursors
+    ]
+    if set(cursors) - {"continue", "plcontinue", "clcontinue", "imcontinue", "tlcontinue"} or (
+        not cursors and data.get("batchcomplete") is not True
+    ):
+        raise ValueError
+
+    def titles(key: str, ns: int):
+        return [
+            r["title"]
+            for r in page.get(key, [])
+            if r["ns"] == ns and (key != "categories" or r.get("hidden") is False)
+        ]
+
+    return dict(
+        **article(page),
+        project=project,
+        revision=revision,
+        item=page.get("pageprops", {}).get("wikibase_item"),
+        timestamp=utc_instant(rev["timestamp"]),
+        fetched_at=fetched,
+        redirected_from=title if query.get("redirects") else None,
+        tags=tags,
+        clipped=clipped,
+        links=titles("links", 0),
+        categories=titles("categories", 14),
+        images=titles("images", 6),
+        **analysis,
+    )
+
+
+async def compare(wiki: MediaWiki, item: str, edition: Edition) -> Payload:
+    data = await wiki.read(
+        action="wbgetentities",
+        ids=item,
+        props="info|sitelinks",
+        sitefilter=f"trwiki|{edition}|commonswiki",
+    )
+    entity = data["entities"][item]
+    if (
+        entity.get("id") != item
+        or entity.get("type") != "item"
+        or "missing" in entity
+        or hidden(entity)
+    ):
+        raise Problem(404, "missing")
+    sites = entity["sitelinks"]
+    for key, link in sites.items():
+        if link["site"] != key or normalize(link["title"]) != link["title"]:
+            raise ValueError
+    fetched = datetime.now(UTC)
+    title = sites["trwiki"]["title"]
+    counterpart = sites.get(edition, {}).get("title")
+    other = None
+    if counterpart:
+        try:
+            other = await report(wiki, counterpart, edition)
+        except Problem as exc:
+            if exc.status not in (404, 422):
+                raise
+        if other and (other["title"] != counterpart or other["item"] != item):
+            raise ValueError
+
+    # This independent property read can fail without invalidating the sitelink join.
+    images = None
+    try:
+        result = await wiki.read(action="wbgetclaims", entity=item, property="P18")
+        images = []
+        for claim in (result["claims"] or {}).get("P18", []):
+            snak = claim["mainsnak"]
+            if (
+                claim["rank"] in ("normal", "preferred")
+                and snak["property"] == "P18"
+                and snak["datatype"] == "commonsMedia"
+                and snak["snaktype"] == "value"
+                and claim["id"].startswith(item + "$")
+            ):
+                images.append(snak["datavalue"]["value"])
+            if len(images) == 5:
+                break
+    except Problem, KeyError, AttributeError, TypeError:
+        images = None
+    return dict(
+        project="trwiki",
+        title=title,
+        item=item,
+        revision=number(entity, "lastrevid", 1),
+        fetched_at=fetched,
+        edition=edition,
+        sitelink=counterpart,
+        other=other,
+        commons=sites.get("commonswiki", {}).get("title"),
+        images=images,
+        images_at=datetime.now(UTC) if images is not None else None,
     )

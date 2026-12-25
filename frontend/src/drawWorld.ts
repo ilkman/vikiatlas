@@ -25,6 +25,7 @@ export type Layer = 'incoming' | 'outgoing' | 'external' | 'low'
 export type Hit = Position & Article & { zone: number; size?: number; sector?: number }
 type Box = { x: number; y: number; w: number; h: number; hit?: Hit }
 export type Scene = {
+  marked?: Set<number>
   camera: Camera
   layout: Layout
   tile: Tile
@@ -227,15 +228,16 @@ export function drawWorld(
     }
     const tw = Math.max(ctx.measureText(text).width, caption.length * 7) + 12,
       th = caption ? size + 22 : size + 10
+    const gap = s.marked?.has(p.id) ? 20 : 10
     const candidates = [
-      [p.x - tw / 2, p.y + 12],
-      [p.x - tw / 2, p.y - 10 - th],
-      [p.x + 10, p.y - th / 2],
-      [p.x - 10 - tw, p.y - th / 2],
-      [p.x + 10, p.y + 10],
-      [p.x - tw - 10, p.y - th - 10],
-      [p.x + 10, p.y - th - 10],
-      [p.x - tw - 10, p.y + 10],
+      [p.x - tw / 2, p.y + gap + 2],
+      [p.x - tw / 2, p.y - gap - th],
+      [p.x + gap, p.y - th / 2],
+      [p.x - gap - tw, p.y - th / 2],
+      [p.x + gap, p.y + gap],
+      [p.x - tw - gap, p.y - th - gap],
+      [p.x + gap, p.y - th - gap],
+      [p.x - tw - gap, p.y + gap],
     ]
     if (path) candidates.unshift(...candidates.splice(2, 2))
     for (const [x, y] of candidates) {
@@ -290,6 +292,14 @@ export function drawWorld(
     }
   }
   function pin(p: Hit, r: number) {
+    if (s.marked?.has(p.id)) {
+      ctx.globalAlpha = 1
+      ctx.fillStyle = paper
+      ctx.fillRect(p.x - r - 6, p.y - r - 6, 2 * r + 12, 2 * r + 12)
+      ctx.strokeStyle = dark ? '#ffbf57' : '#a44b06'
+      ctx.lineWidth = 3
+      ctx.strokeRect(p.x - r - 5, p.y - r - 5, 2 * r + 10, 2 * r + 10)
+    }
     circle(p, r + 5, tone(p.zone), 0.2)
     circle(p, r + 2, paper)
     circle(p, r, tone(p.zone))
@@ -320,10 +330,20 @@ export function drawWorld(
       }
       ctx.setLineDash([])
     })
+    if (s.marked?.size) {
+      for (const row of [center, ...neighbors]) {
+        if (!s.marked.has(row.id)) continue
+        const hit = mark(row)
+        boxes.push({ x: hit.x - 13, y: hit.y - 13, w: 26, h: 26, hit })
+      }
+    }
     pin(start, 8)
     label(start, true, path ? '1' : '')
     boxes.push({ x: start.x - 7, y: start.y - 7, w: 14, h: 14, hit: start })
-    neighbors.forEach((p, i) => {
+    const pins = s.marked?.size
+      ? [...neighbors].sort((a, b) => Number(s.marked!.has(b.id)) - Number(s.marked!.has(a.id)))
+      : neighbors
+    pins.forEach((p, i) => {
       if (p.id !== center.id) {
         const b = mark(p)
         pin(b, 5)

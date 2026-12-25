@@ -21,6 +21,14 @@ The browser loads resources from the same origin. Following a link to Wikipedia,
 2. On a cache miss the [backend](backend/mediawiki.py) requests public data over HTTPS from [Turkish Wikipedia](https://tr.wikipedia.org/w/api.php). Wikimedia can see the server’s outgoing address, project User-Agent and query parameters, including derived article titles. When run locally the outgoing address can be your own. Browser cookies, credentials and client IP headers are not forwarded. A shared request can finish after you leave. See the [Wikimedia privacy policy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy).
 3. API responses use `Cache-Control: no-store`. Separately, one server process shares up to 256 successful results and normalized request keys. Searches can be reused for 90 seconds, discovery for five minutes and graphs for ten. Expiry prevents reuse. Removal happens on subsequent cache access, eviction or process exit. Rate limits count operations and times without visitor IDs. There is no application database or durable query history.
 
+## Madde sağlığı · Article health
+
+Madde başlığı Türkçe Vikipedi’ye iletilebilir. Dil karşılaştırması seçildiğinde sunucu Vikiveri’ye ve seçtiğiniz Vikipedi sürümüne bağlanır. Haritadaki isteğe bağlı bakım denetimi en çok 25 sayfa kimliği gönderir. Kaynak adreslerini sınamayız.
+
+Article and related-title lookups use Turkish Wikipedia. A comparison sends a public item ID to Wikidata and can send its sitelink title to English or German Wikipedia. The optional map check sends selected page IDs to Turkish Wikipedia. The underlying snapshot and camera still work offline. No publisher, archive, metadata search engine or Commons media file is contacted automatically. Following a research link can disclose a title or identifier to that site.
+
+Current public wikitext and revision checksums pass through process memory. The shared cache holds validated derived observations and keys for reuse for 60 seconds under the eviction rules above. The tab stops displaying reports after about two minutes. Timers may be delayed. No durable reference corpus, external URLs for testing, author profiles or new browser storage are created. Public fields can contain personal data and visibility can change after retrieval. For a removal, close the view, stop the affected path, clear process caches and review retained copies as described for VikiRadar.
+
 ## Bilgi ağı · Local snapshots
 
 **Bilgi ağı** sorguları yerel veritabanında çalışır. Vikipedi’ye veya diğer modüllere geçtiğinizde güncel sorgular yapılabilir. Dökümleri ve veritabanını özel bir dizinde tutun.

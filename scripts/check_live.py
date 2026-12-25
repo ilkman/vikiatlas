@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 
-from backend.atlas import Activity, Discovery, Graph, Inspection, Search
+from backend.atlas import Activity, ArticleReport, Discovery, Graph, Inspection, Search
 from backend.main import app
 from backend.mediawiki import MediaWiki
 
@@ -52,7 +52,7 @@ async def sitelinks(snapshot: Path):
     print(datetime.now(UTC), matches, "of 100 current trwiki sitelinks agreed")
 
 
-async def check(refresh: bool, discovery: bool, radar: bool):
+async def check(refresh: bool, discovery: bool, radar: bool, article: bool = False):
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://local") as local,
@@ -63,6 +63,25 @@ async def check(refresh: bool, discovery: bool, radar: bool):
             response = await local.get(path)
             response.raise_for_status()
             return response, (time.perf_counter() - start) * 1000
+
+        if article:
+            path = "/api/article?title=Ferrari"
+            response, cold = await timed(path)
+            report = ArticleReport.model_validate_json(response.content)
+            assert report.project == "trwiki" and report.id == 698
+            attempts = len(app.state.wiki.outbound.calls)
+            warm = []
+            for _ in range(30):
+                cached, elapsed = await timed(path)
+                assert response.content == cached.content
+                warm.append(elapsed)
+            assert len(app.state.wiki.outbound.calls) == attempts
+            print(
+                f"Article {report.fetched_at} revision {report.revision} "
+                f"{len(response.content)} bytes, {attempts} attempts, cold {cold:.1f} ms, "
+                f"warm p95 {sorted(warm)[28]:.2f} ms, {report.ref_count} refs"
+            )
+            return sorted(warm)[28]
 
         if radar:
             response, cold = await timed("/api/radar")
@@ -195,10 +214,15 @@ if __name__ == "__main__":
     parser.add_argument("--refresh-example", action="store_true", help="Replace the dated example")
     parser.add_argument("--discovery", action="store_true", help="Also sample discovery feeds")
     parser.add_argument("--radar", action="store_true", help="Only sample activity and one edit")
+    parser.add_argument("--article", action="store_true", help="Only sample one article report")
     parser.add_argument(
         "--sitelinks", type=Path, help="Compare 100 local items to current Wikidata"
     )
     options = parser.parse_args()
+    if options.article and (
+        options.sitelinks or options.radar or options.discovery or options.refresh_example
+    ):
+        parser.error("--article runs separately")
     if options.sitelinks:
         if options.radar or options.discovery or options.refresh_example:
             parser.error("--sitelinks runs separately")
@@ -206,7 +230,9 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if options.radar and (options.refresh_example or options.discovery):
         parser.error("--radar runs separately")
-    p95 = asyncio.run(check(options.refresh_example, options.discovery, options.radar))
+    p95 = asyncio.run(
+        check(options.refresh_example, options.discovery, options.radar, options.article)
+    )
     assert p95 < 100, "Cached API p95 exceeded 100 ms"
     for suffix in ("js", "css"):
         assets = list(Path("dist/assets").glob(f"*.{suffix}"))

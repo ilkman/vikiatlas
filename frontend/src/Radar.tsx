@@ -26,7 +26,7 @@ import {
   type Inspection,
 } from './radarData'
 import { initial, queues, select, type Filters, type Queue } from './radarModel'
-import { atlasLink } from './routes'
+import { healthLink, atlasLink } from './routes'
 import { Button } from './ui/button'
 import { useRadar } from './useRadar'
 
@@ -92,6 +92,9 @@ function InspectionPanel({ row, lang, t }: { row: Change; lang: Language; t: Cop
         <a href={wikiUrl(row.title, { action: 'history' })} {...outside}>
           {r.history} <ArrowUpRight size={14} />
         </a>
+        {row.ns === 0 && !row.redirect && (
+          <a href={healthLink(row.title, row.page ?? undefined)}>{t.health}</a>
+        )}
         {row.ns === 0 && !row.redirect && (
           <a href={atlasLink(row.title)}>
             <Waypoints size={15} />
