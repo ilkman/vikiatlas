@@ -1,4 +1,5 @@
 const tr = {
+  health: 'Madde sağlığı',
   radar: 'VikiRadar',
   home: 'Ana sayfa',
   explore: 'Madde atlası',
@@ -162,6 +163,7 @@ const tr = {
 export type Copy = typeof tr
 export type Language = 'tr' | 'en'
 const en: Copy = {
+  health: 'Article health',
   radar: 'VikiRadar',
   home: 'Home',
   explore: 'Article atlas',

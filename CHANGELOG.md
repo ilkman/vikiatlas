@@ -4,6 +4,12 @@ Changes are grouped by user impact. The application version in the source tree i
 
 ## Unreleased
 
+### Article research
+
+- [Article health](docs/HEALTH.md) connects discovery, the atlas, VikiRadar and network articles to revision evidence, Turkish template requests and source-order reference inspection. An optional comparison matches English or German sitelinks through Wikidata.
+- A separate on-demand map layer checks up to 25 current page IDs. The dated snapshot, tile format and offline navigation remain unchanged.
+- Added the pinned wikitext parser. Reinstall Python dependencies when upgrading. The language and filter controls now use native popovers. See [measurements and limitations](docs/VALIDATION.md).
+
 ### Changed
 
 - The [snapshot map](docs/VISUALIZATION.md) gives more space to the canvas, uses group-local example titles and provides optional [category evidence](docs/NETWORK.md#optional-map) with group shares and Wikidata links. Directed pairs, paths and original structural assignments are unchanged on the measured generation. Older layouts remain readable.

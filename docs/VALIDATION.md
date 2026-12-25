@@ -1,4 +1,29 @@
-# Local validation · 24 December 2026
+# Local validation · 25 December 2026
+
+## Phase 5 · Article research
+
+Selected ten Turkish articles across science, computing, geography, architecture, literature and industry. The panel deliberately includes known requests, assessments, a stub, long pages and Turkish initial letters. On 25 December 2026 around 00:24 UTC, we compared each report with a separate parse at the same oldid, checking page ID, revision, raw ref starts, heading samples and template records. A separate current ten-ID batch reproduced the maintenance tags, excluding assessments by design. These are bounded cross-checks against the same provider. They cannot establish rendered-note completeness or editorial actionability.
+
+| Turkish revision | Literal ref starts | Observation |
+| --- | ---: | --- |
+| [Ferrari](https://tr.wikipedia.org/w/index.php?oldid=37285474) | 6 | One general and two inline requests, one named call |
+| [İşletim sistemi](https://tr.wikipedia.org/w/index.php?oldid=38566646) | 8 | Two citation locations and Güncelle, including the Çoklu sorun wrapper |
+| [Linux](https://tr.wikipedia.org/w/index.php?oldid=38865682) | 40 | Lowercase inline marker, three named calls |
+| [Kimya](https://tr.wikipedia.org/w/index.php?oldid=38696374) | 79 | Explicit dead-link tag, four identifier fields |
+| [Galata Kulesi](https://tr.wikipedia.org/w/index.php?oldid=38633670) | 234 | Seçkin madde, four identifiers in the sample versus twelve raw fields |
+| [Koşma](https://tr.wikipedia.org/w/index.php?oldid=38701319) | 88 | Kaliteli madde, explicit dead-link tag and eight identifier fields |
+| [Mavi Mağara](https://tr.wikipedia.org/w/index.php?oldid=38716743) | 1 | Generic Taslak |
+| [İstanbul](https://tr.wikipedia.org/w/index.php?oldid=38850802) | 346 | Index hit for Ölü bağlantı. Five literal occurrences, none localized in the returned reference window |
+| [İzmir](https://tr.wikipedia.org/w/index.php?oldid=38856190) | 141 | 18 matched calls in the detail window, 47 self-closing tags in source |
+| [Iğdır](https://tr.wikipedia.org/w/index.php?oldid=38674826) | 102 | 36 matched calls in the detail window, 38 self-closing tags in source |
+
+All ten counts matched, totaling 1,045 starts. Only 622 rows fit the detail windows. No extra positive template type surfaced in the checked cases. Across the ten sources, a separate parameter scan found 38 nonempty DOI or ISBN fields versus 27 returned identifiers. Raw fields may be outside references or invalid. The difference cannot estimate an error rate. A file count includes icons such as the Commons logo on Ferrari. Treating every file as editorial imagery would give false positives.
+
+Before correction the reader missed two nested requests on İşletim sistemi and dropped visible categories carrying hidden=false. Ferrari subsequently returned 12 visible memberships. Independent read-only engineering, integrity, security and usability reviews exposed a mistaken ISBN-10 X weight, ambiguous names, conditional examples, costly unbalanced input, independent P18 timing, self-comparison, unequal chart scales, stale filters and mobile menu issues. Corrections include conservative preflight bounds, suppressing ambiguous matches, separate timestamps, a shared chart maximum and narrower navigation. Synthetic cases exercise malformed input, failures, suppressions, stale results and title drift. No participant study or systematic source reliability review has occurred.
+
+On the [same item](https://www.wikidata.org/w/index.php?oldid=2583986520) the [English](https://en.wikipedia.org/w/index.php?oldid=1392420087) and [German](https://de.wikipedia.org/w/index.php?oldid=272732138) Ferrari comparisons returned 35 and 23 headings and 265 and 29 ref tags. English details were partial. A separate map check matched 25 of 25 snapshot page identities on the Ferrari neighborhood, with six tagged pages and eight page/template pairs. Three had Kaynak belirt, two Ek kaynak gerekli and three Ölü bağlantı. The center and neighbors were selected from the 1 December snapshot. The current checks cannot reconstruct that date.
+
+One local [article check](DEVELOPMENT.md#explicit-live-checks) on Windows with Python 3.14 returned 4,095 bytes in 473 ms cold. The local p95 was 1.39 ms over 30 hits with one total provider read. Two separate cold comparison responses took 1,154 and 850 ms. Combined local production assets measured 154,703 JS and 15,382 CSS bytes with Python gzip. Headless Edge replayed dated observations at 320, 390, 1,024 and 1,440 CSS pixels. Fourteen views across both themes and languages had no axe violations or horizontal shell overflow. Screen readers, physical devices, hostile worst-case parser cost and production latency remain unverified.
 
 ## Repository checks
 

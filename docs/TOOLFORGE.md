@@ -2,6 +2,10 @@
 
 **Readiness checklist for a future operator.** Hosting requires an authorized tool, approved access and an explicit deployment decision. This repository configures no public deployment. See [development](DEVELOPMENT.md), [privacy](../PRIVACY.md) and [release gates](ROADMAP.md).
 
+## Article inspection gate
+
+The [on-demand reader](HEALTH.md) requires no separate service or layout build. Before hosting, measure worst-case parser CPU, native and Python memory, malformed-input handling, request cancellation and retention with realistic concurrency. Test removal across processes. A thread timeout cannot kill native parsing. Reconsider isolated processing or tighter limits if resource margins are inadequate. A bulk maintenance layer would need a separate approved data source, dated coverage, suppression review and independent storage budget.
+
 ## Snapshot gate
 
 Keep the [network](NETWORK.md) local. The [full offline layout](VISUALIZATION.md#resource-measurements) reached 10.52 GiB working set and 11.78 GiB private commit in one Windows process. The final build took 188 s wall and 184 s process CPU. [Toolforge Jobs](https://wikitech.wikimedia.org/wiki/Help:Toolforge/Jobs#Job_quotas) documents defaults of 0.1 CPU and 512 MiB and a quota shared with web services. The observed working set alone was about 21 times the default memory and above even the illustrated 8 GiB shared quota. Retire the earlier 1 GiB trial estimate for layout generation. The example grants no resources. Do not schedule this build under default limits.

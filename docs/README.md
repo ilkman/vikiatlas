@@ -8,6 +8,7 @@ Teknik belgeler İngilizcedir. İlk katkı için ekran görüntülerinden bir ö
 | --- | --- |
 | [Örnekler ve ekran görüntüleri · Evidence](DISCOVERY.md) | Actual screens, verification queries, false positives and sample costs |
 | [VikiRadar · Recent activity](RADAR.md) | Review queues, revision previews, recovery and coverage limits |
+| [Madde sağlığı · Article health](HEALTH.md) | Template requests, source inspection, cross-language comparisons and map checks |
 | [Bilgi ağı · Snapshot network](NETWORK.md) | Offline setup, graph interpretation, recovery and local replay |
 | [Çok ölçekli harita · Multiscale map](VISUALIZATION.md) | Community detection, sampling, interaction design and renderer benchmarks |
 | [Katkı · Contributing](../CONTRIBUTING.md) | Issues, branches, review, privacy and rights |

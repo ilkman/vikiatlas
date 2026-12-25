@@ -31,6 +31,7 @@ import {
 } from './data'
 import { type Copy, type Language } from './i18n'
 import {
+  healthLink,
   atlasLink,
   discoveryLink,
   feed,
@@ -221,6 +222,11 @@ function Row({
           <Button asChild size="icon" title={t.explore}>
             <a href={atlasLink(page.title)} aria-label={t.explore + ' · ' + page.title}>
               <Waypoints size={17} />
+            </a>
+          </Button>
+          <Button asChild size="icon" title={t.health}>
+            <a href={healthLink(page.title, page.id)} aria-label={t.health + ' · ' + page.title}>
+              <BookOpen size={17} />
             </a>
           </Button>
           {!target && (

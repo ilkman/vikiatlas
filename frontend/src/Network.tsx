@@ -5,7 +5,7 @@ import { worldCopy } from './worldCopy'
 import { ArrowRight, ChevronRight, Layers, Search, Waypoints } from 'lucide-react'
 import { kinds, repository, revisionUrl, timestamp, articleUrl, type Kind } from './data'
 import type { Copy, Language } from './i18n'
-import { feed, discoveryLink, atlasLink } from './routes'
+import { feed, discoveryLink, healthLink, atlasLink } from './routes'
 import {
   fetchNetwork,
   link,
@@ -545,6 +545,7 @@ function Desk({
           )}
           {world && layout && (
             <World
+              date={versionDate}
               {...{ t, lang, layout, center, path, memory, preview }}
               neighbors={items}
               focus={selected}
@@ -648,6 +649,7 @@ function Desk({
               <div className="net-actions">
                 <a href={atlasLink(center.title)}>{t.explore}</a>
                 <a href={discoveryLink(feed('red', center.title))}>{t.red}</a>
+                <a href={healthLink(center.title, center.id)}>{t.health}</a>
                 <a href="#/radar" onClick={() => radar(center.title)}>
                   {t.radar}
                 </a>

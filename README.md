@@ -16,6 +16,10 @@ Türkçe Vikipedi’de katkı verebileceğiniz bir madde bulun, önerinin dayand
 4. **VikiRadar** ile madde değişikliklerini, yeni maddeleri veya günlük kayıtlarını süzün. **İncele** ile sürümleri kontrol edin. **Fark** bağlantısı tam karşılaştırmayı Vikipedi’de açar. Yeni kayıtları hazır olduğunuzda listeye alın.
 5. **[Bilgi ağı](docs/NETWORK.md)** ile tarihli bir Türkçe Vikipedi dökümünü çevrimdışı inceleyin. [İsteğe bağlı haritada](docs/VISUALIZATION.md) bir topluluğa yakınlaşın, madde arayın veya yönlü bir yolu izleyin. Etiketler örnek madde başlıklarıdır. Bir topluluk birçok konuyu kapsayabilir. Kategori özeti etkinse topluluğu seçerek örtüşebilen kategori paylarını karşılaştırın ve Vikiveri kayıtlarını açın. Şablon bağlantıları grupları etkileyebilir. Güncel kanıtları Katkı merkezi veya VikiRadar ile kontrol edin.
 
+6. Bir sonuçtan **[Madde sağlığı](http://127.0.0.1:8000/#/health?title=Ferrari)** ekranına geçin veya başlık arayın. Şablonun geçtiği bölümü bulun, yinelenen dipnotları inceleyin, yayın adlarını ve tarihlerini karşılaştırın. **Karşılaştır** ile Vikiveri üzerinden İngilizce ya da Almanca maddeyi çağırın. Madde haritasında **Bakım şablonlarını denetle** en çok 25 sayfa için ayrı bir güncel sorgu yapar.
+
+[Madde incelemesindeki kanıtlar](docs/HEALTH.md) sınırlıdır. Eşleşen bir tanımlayıcı kaynağın güvenilirliğini, arşiv alanı kopyanın erişilebilirliğini, diller arasındaki farklar bilgi eksikliğini kanıtlamaz. Özgün kaynağı ve güncel maddeyi okuyun. Kalite puanı verilmez.
+
 ![İstanbul maddesinin örneklenmiş bağlantıları ve madde ayrıntıları](docs/screenshots/atlas.png)
 
 [Diğer ekran görüntüleri ve doğrulama örnekleri](docs/DISCOVERY.md) · 24 Aralık 2026 tarihli yerel uygulama. Panorama © Juraj Patekar, CC BY 2.0. İstanbul alıntısı © Türkçe Vikipedi katkıda bulunanları, CC BY-SA 4.0. [Kaynaklar ve yapılan değişiklikler](frontend/public/THIRD_PARTY.md).
