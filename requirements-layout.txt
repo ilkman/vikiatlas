@@ -1,4 +1,4 @@
 # Optional offline builder only, independent of the web runtime.
 igraph==1.0.0
-numpy==2.4.3
-texttable==1.7.0
+numpy==2.6.0
+texttable==1.7.7
